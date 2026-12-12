@@ -1,8 +1,10 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Side } from '../config';
+import type { Lesson } from '../game/FirstRide';
+import type { Course, Medal, PierBest } from '../game/PierRun';
 import type { WipeoutReason } from '../physics/events';
 
-export type Phase = 'loading' | 'title' | 'playing' | 'paused' | 'results';
+export type Phase = 'loading' | 'title' | 'playing' | 'paused' | 'replay' | 'results';
 
 export interface TickerItem {
   id: number;
@@ -13,7 +15,8 @@ export interface TickerItem {
 export interface RunSummary {
   score: number;
   side: Side;
-  end: 'wipeout' | 'kickedOut';
+  end: 'wipeout' | 'kickedOut' | 'cleared' | 'timeout';
+  pier?: { medal: Medal | null; landedAir: boolean; best: PierBest | null; newBest: boolean };
   wipeoutReason: WipeoutReason | null;
   bestCombo: number;
   longestTube: number;
@@ -23,6 +26,18 @@ export interface RunSummary {
 
 export interface SurfHudState {
   phase: Phase;
+  course: Course;
+  bestPier: PierBest | null;
+  ghost: boolean;
+  ghostGap: number | null;
+  distance: number;
+  elapsed: number;
+  landedAir: boolean;
+  airborne: boolean;
+  comboRemaining: number;
+  lesson: Lesson;
+  lessonLine: number;
+  lessonBeat: number;
   side: Side;
   score: number;
   pot: number;
@@ -50,6 +65,18 @@ export type SurfStore = StoreApi<SurfHudState>;
 
 export const INITIAL_HUD: SurfHudState = {
   phase: 'loading',
+  course: 'free',
+  bestPier: null,
+  ghost: true,
+  ghostGap: null,
+  distance: 0,
+  elapsed: 0,
+  landedAir: false,
+  airborne: false,
+  comboRemaining: 0,
+  lesson: null,
+  lessonLine: 0,
+  lessonBeat: 0,
   side: 'right',
   score: 0,
   pot: 0,

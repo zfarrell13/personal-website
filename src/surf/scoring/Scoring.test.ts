@@ -36,6 +36,33 @@ describe('trick tables', () => {
 });
 
 describe('Scoring', () => {
+  it('scores a four-tap hop as an ollie, and only the longest sustained pose per air', () => {
+    const { bus, scoring } = make();
+    const taps = (['rail', 'method', 'stalefish', 'indy'] as const).map((kind) => ({ kind, heldSec: 0.1 }));
+    bus.emit(landed(1, { ollie: true, clean: true, grabs: taps }));
+    scoring.bank();
+    expect(scoring.score).toBe(100);
+    bus.emit(landed(2, { ollie: true, grabs: [{ kind: 'rail', heldSec: 0.23 }, { kind: 'indy', heldSec: 0.55 }] }));
+    expect(scoring.pot).toBe(450);
+    expect(scoring.multiplier).toBe(2);
+    expect(grabPoints(0.19)).toBe(0);
+    expect(grabPoints(0.2)).toBe(200);
+  });
+
+  it('links a bottom turn, a top turn and a clean air, with a live bank countdown', () => {
+    const { bus, scoring } = make();
+    bus.emit({ type: 'railDrive', time: 0, bottom: true, gain: 0.4 });
+    bus.emit({ type: 'railDrive', time: 1, bottom: false, gain: 0.5 });
+    expect(scoring.remaining(1.75)).toBeCloseTo(0.5);
+    scoring.update(2, true);
+    expect(scoring.remaining(2)).toBe(1);
+    bus.emit(landed(2.2, { clean: true }));
+    expect(scoring.multiplier).toBe(3);
+    expect(scoring.pot).toBe(2 * TRICK_BASE.railDrive + TRICK_BASE.lipAir + TRICK_BASE.cleanLanding);
+    scoring.update(4, false);
+    expect(scoring.remaining(4)).toBe(0);
+  });
+
   it('banks pot × distinct-trick multiplier after the combo window', () => {
     const { bus, scoring, onBank } = make();
     bus.emit(landed(1, { ollie: true, spinDeg: 360 })); // 100 + 700, 2 distinct

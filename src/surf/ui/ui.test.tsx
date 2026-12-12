@@ -19,6 +19,18 @@ const run: RunSummary = { score: 4200, side: 'right', end: 'wipeout', wipeoutRea
 const key = (k: string) => fireEvent.keyDown(window, { key: k });
 
 describe('TitleMenu', () => {
+  it('keeps a repeatable first ride and the timed course separate', () => {
+    const onStart = vi.fn();
+    render(<TitleMenu initialSide="left" onStart={onStart} />);
+    fireEvent.click(screen.getByRole('button', { name: 'FIRST RIDE' }));
+    expect(onStart).toHaveBeenLastCalledWith('left', 'free', true);
+    key('ArrowDown');
+    expect(screen.getByRole('button', { name: 'CRYSTAL PIER RUN' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText(/SHOOT THE PIER/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'DROP IN' }));
+    expect(onStart).toHaveBeenLastCalledWith('left', 'pier');
+  });
+
   it('selects a side with arrows and drops in with Enter', () => {
     const onStart = vi.fn();
     render(<TitleMenu initialSide="right" onStart={onStart} />);
@@ -96,7 +108,7 @@ describe('TitleMenu — GUIDE option', () => {
       .getAllByRole('button')
       .filter((b) => !(b as HTMLButtonElement).disabled && b.tabIndex >= 0)
       .map((b) => b.getAttribute('aria-label') ?? b.textContent);
-    expect(tabbable).toEqual(['LEFT', 'RIGHT', 'GUIDE ON', 'GUIDE OFF', 'DROP IN']);
+    expect(tabbable).toEqual(['FREE SURF', 'CRYSTAL PIER RUN', 'LEFT', 'RIGHT', 'GUIDE ON', 'GUIDE OFF', 'DROP IN', 'FIRST RIDE']);
   });
 
   it('Enter on a focused GUIDE button does not drop in', () => {
@@ -161,6 +173,16 @@ describe('Results', () => {
 });
 
 describe('Hud', () => {
+  it('displays the remaining combo window and the local ghost gap', () => {
+    const store = createSurfStore();
+    store.setState({ course: 'pier', ghostGap: 3.25, distance: 114.7, elapsed: 21.5, pot: 550, comboRemaining: 0.48 });
+    render(<Hud store={store} />);
+    expect(screen.getByRole('meter', { name: /link/ }).getAttribute('aria-valuenow')).toBe('48');
+    expect(screen.getByTestId('pier-clock').textContent).toContain('18.5s');
+    expect(screen.getByTestId('pier-clock').textContent).toContain('115 M');
+    expect(screen.getByTestId('pier-clock').textContent).toContain('3.3 M BACK');
+  });
+
   it('renders score, combo pot × multiplier, tube timer and ticker from the store', () => {
     const store = createSurfStore();
     render(<Hud store={store} />);
@@ -213,6 +235,22 @@ describe('Hud', () => {
 });
 
 describe('TouchControls', () => {
+  it('shows grabs only in an air and releases a still-held grab on touchdown', () => {
+    const actions = new ActionState(SURF_BINDINGS);
+    const controls = (airborne: boolean) => <TouchControls actions={actions} airborne={airborne} onPause={vi.fn()} />;
+    const ui = render(controls(false));
+    expect(screen.queryByText('RAIL')).toBeNull();
+    ui.rerender(controls(true));
+    expect(screen.queryByText('OLLIE')).toBeNull();
+    fireEvent.pointerDown(screen.getByText('RAIL'), { pointerId: 12 });
+    actions.tick();
+    expect(actions.isDown('grabA')).toBe(true);
+    ui.rerender(controls(false));
+    actions.tick();
+    expect(actions.isDown('grabA')).toBe(false);
+    expect(screen.getByText('OLLIE')).toBeTruthy();
+  });
+
   it('presses and releases actions with a per-button touch source', () => {
     const actions = { press: vi.fn(), release: vi.fn() };
     render(<TouchControls actions={actions} onPause={vi.fn()} />);
@@ -260,7 +298,7 @@ describe('TouchControls pause', () => {
 describe('TouchControls release paths', () => {
   it('releases on pointercancel and pointerleave', () => {
     const actions = { press: vi.fn(), release: vi.fn() };
-    render(<TouchControls actions={actions} onPause={vi.fn()} />);
+    render(<TouchControls actions={actions} airborne onPause={vi.fn()} />);
     const b = screen.getByRole('button', { name: 'METHOD' });
     fireEvent.pointerDown(b, { pointerId: 3 });
     fireEvent.pointerCancel(b, { pointerId: 3 });

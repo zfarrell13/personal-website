@@ -11,11 +11,12 @@ export interface GrabRecord {
 /** Everything the surfer physics announces. `time` is simulation seconds. */
 export type SurfEvent =
   | { type: 'launched'; time: number; kind: LaunchKind }
-  | { type: 'landed'; time: number; spinDeg: number; grabs: GrabRecord[]; revert: boolean; ollie: boolean; airTime: number }
+  | { type: 'landed'; time: number; spinDeg: number; grabs: GrabRecord[]; revert: boolean; ollie: boolean; airTime: number; clean?: boolean }
   | { type: 'grabStart'; time: number; kind: GrabKind }
   | { type: 'grabEnd'; time: number; kind: GrabKind; heldSec: number }
   | { type: 'snap'; time: number }
   | { type: 'carve'; time: number; degrees: number }
+  | { type: 'railDrive'; time: number; bottom: boolean; gain: number }
   /**
    * A cutback of ≥ roundhouseDeg rebounded off the whitewater / lip back down the line. It replaces the
    * snap on the way round; `replacesSnap`: that snap already scored (its wait ran out) and is taken back.

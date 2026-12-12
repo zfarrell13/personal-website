@@ -4,7 +4,7 @@ import type { Side, SurferLook } from '../config';
 import { clamp, DEG } from '../math/scalar';
 import type { Surfer } from '../physics/Surfer';
 import { BOARD, boardRocker, buildBoard, makeDeckTexture } from './board';
-import { faceCurl, faceSteepness, layBackAxis, layBackTarget, layBackWeight } from './lean';
+import { faceCurl, faceSteepness, layBackAxis, layBackTarget, layBackWeight, railBank } from './lean';
 import { PoseLayer, poseWeights } from './PoseLayer';
 import { POSE_NAMES, type PoseName, type PoseWeights } from './poses';
 import { buildProceduralRig, rigFromGltfScene, type SurferRig } from './rig';
@@ -121,6 +121,7 @@ export class Character {
   private readonly footR = new Vector3();
   private readonly tumbleAxis = new Vector3(1, 0, 0.3).normalize();
   private tumble = 0;
+  private bank = 0;
   private sinceLand = 10;
   private readonly weights: PoseWeights = {};
 
@@ -151,6 +152,9 @@ export class Character {
 
   reset(): void {
     this.tumble = 0;
+    this.bank = 0;
+    this.tilt.position.set(0, 0, 0);
+    this.tilt.quaternion.identity();
     this.sinceLand = 10;
     this.root.quaternion.identity();
     this.heading = null;
@@ -170,6 +174,7 @@ export class Character {
     // A trick air (launchKind set) uses the world-up frame and spin; silent
     // floater mount / dismount airs keep the surface-normal riding frame.
     const trickAir = s.mode === 'airborne' && s.launchKind !== null;
+    const speed = trickAir ? s.v.length() : surfer.worldSpeed(surfer.peelSpeed);
 
     // Board forward: heading (rate-limited, spun by airYaw in a trick air), flipped when riding fakie.
     this.fwd.lerpVectors(surfer.prevHeading, s.heading, alpha).normalize();
@@ -191,14 +196,16 @@ export class Character {
     } else {
       this.tumble = 0;
       this.tilt.position.y = 0;
-      const speed = s.v.length();
-      const bank = clamp(s.turnRate * speed * 0.04, -0.6, 0.6) * (s.stanceFlipped ? 1 : -1);
+      const bank = s.mode === 'riding' ? railBank(s.turnRate, speed, s.stanceFlipped) : 0;
+      // The rail progressively bites and recovers even though steering stops
+      // on the release tick. Sink the engaged edge into the moving water.
+      this.bank += (bank - this.bank) * (1 - Math.exp(-18 * dt));
+      this.tilt.position.y = -0.046 * Math.abs(this.bank);
       const stallPitch = s.stalling ? -12 * DEG : 0;
-      this.tilt.rotation.set(stallPitch, 0, s.mode === 'riding' ? bank : 0);
+      this.tilt.rotation.set(stallPitch, 0, this.bank);
     }
 
-    const speed = s.v.length();
-    const weights = poseWeights(s, this.sinceLand, this.weights, this.backside, faceHeight(surfer));
+    const weights = poseWeights(s, this.sinceLand, this.weights, this.backside, faceHeight(surfer), speed);
     this.pose.update(weights, dt, clamp(0.6 + speed / 20, 0.6, 1.3));
     // The lean is redone each frame from the unleaned body: no lean while the feet are planted.
     this.lean.position.set(0, 0, 0);

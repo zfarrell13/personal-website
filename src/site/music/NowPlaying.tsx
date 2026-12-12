@@ -36,7 +36,17 @@ export function NowPlaying() {
   }
 
   return (
-    <div className={styles.tag} data-testid="now-playing" role="group" aria-label="Music">
+    <div
+      className={styles.tag} data-testid="now-playing" role="group" aria-label="Music"
+      onMouseDown={(e) => {
+        // Keep the arrows and Space on the board after a pointer click. Tab
+        // and keyboard activation still work normally for both controls.
+        if (document.querySelector('[data-surf-phase="playing"]')) e.preventDefault();
+      }}
+      onClick={(e) => {
+        if (e.detail > 0 && e.target instanceof HTMLButtonElement && document.querySelector('[data-surf-phase="playing"]')) e.target.blur();
+      }}
+    >
       <span className={styles.live} aria-live="polite">
         <span key={trackKey} className={styles.track} data-testid="now-playing-track">
           {track ? (

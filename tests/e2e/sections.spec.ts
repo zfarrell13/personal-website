@@ -340,15 +340,41 @@ test.describe('phone home and game', () => {
     await page.context().close();
   });
 
-  test('landscape game: the OLLIE / grab pad hugs the right edge (clear of the rider in the middle)', async ({ browser }) => {
+  test('landscape game keeps grabs in the air, the pad clear of the board and the ride paused in portrait', async ({ browser }) => {
     const page = await (await browser.newContext(iphoneLandscape)).newPage();
     await page.goto('/surf');
     await page.getByRole('button', { name: 'DROP IN' }).tap();
     await page.waitForFunction(() => window.__surf?.phase === 'playing');
     const vw = page.viewportSize()!.width;
-    for (const label of ['METHOD', 'RAIL', 'STALE', 'INDY', 'OLLIE']) {
-      expect((await page.getByRole('button', { name: label }).boundingBox())!.x, label).toBeGreaterThan(vw * 0.78);
+    const ollie = page.getByRole('button', { name: 'OLLIE' });
+    expect((await ollie.boundingBox())!.x).toBeGreaterThan(vw * 0.78);
+    const grab = page.getByRole('button', { name: 'METHOD' });
+    await expect(grab).toBeHidden();
+    await page.getByRole('button', { name: 'Skip lesson' }).tap();
+    await ollie.tap();
+    await expect(grab).toBeVisible();
+    const positions = await page.getByTestId('touch-controls').locator('button').evaluateAll((buttons) =>
+      buttons.filter((b) => ['METHOD', 'RAIL', 'STALE', 'INDY'].includes(b.textContent ?? '')).map((b) => b.getBoundingClientRect().left),
+    );
+    expect(positions).toHaveLength(4);
+    for (const x of positions) expect(x).toBeGreaterThan(vw * 0.78);
+    await expect(ollie).toBeVisible();
+    await expect(grab).toBeHidden();
+    const combo = await page.getByTestId('combo').boundingBox();
+    const speed = await page.getByTestId('speed').boundingBox();
+    expect(combo!.y).toBeGreaterThanOrEqual(speed!.y + speed!.height);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => window.__surf?.phase === 'paused');
+    const time = await page.evaluate(() => window.__surf!.elapsed);
+    for (const key of ['Escape', 'Enter']) {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(150);
+      expect(await page.evaluate(() => window.__surf!.elapsed)).toBe(time);
     }
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(page.getByText('PAUSED')).toBeVisible();
+    await page.getByRole('button', { name: /RESUME/ }).tap();
+    await page.waitForFunction((t) => window.__surf!.elapsed > t, time);
     await page.context().close();
   });
 });

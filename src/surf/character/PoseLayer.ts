@@ -79,7 +79,7 @@ const TURN_FULL_LEAN = 0.6;
  * face swinging up it is a bottom turn (crouched, forward); high up, swinging back down or cutting back
  * toward the curl, a top turn (tall, back on the tail); the plain carve pose sits between.
  */
-export function poseWeights(s: SurferState, sinceLand: number, out: PoseWeights = {}, backside = false, faceHeight = 0.5): PoseWeights {
+export function poseWeights(s: SurferState, sinceLand: number, out: PoseWeights = {}, backside = false, faceHeight = 0.5, speed = s.v.length()): PoseWeights {
   const w = out;
   // A reused `out` may hold last frame's weights: zero them so no stale pose leaks through.
   for (let i = 0; i < POSE_NAMES.length; i++) if (w[POSE_NAMES[i]!] !== undefined) w[POSE_NAMES[i]!] = 0;
@@ -97,7 +97,6 @@ export function poseWeights(s: SurferState, sinceLand: number, out: PoseWeights 
     }
     return w;
   }
-  const speed = s.v.length();
   const lean = clamp((Math.abs(s.turnRate) / 2.5) * clamp(speed / 8, 0.3, 1.2), 0, 1);
   // The rail is the way the board is actually yawing: +turnRate swings the nose toward the board's
   // left, the rider's chest (toe) side when riding forward. Not the carve key: through a rebound, a
@@ -191,8 +190,11 @@ export class PoseLayer {
     for (const b of DRIVEN_BONES) {
       const s = this.springs[b];
       const t = this.target[b];
+      // Look into the next line. The head and shoulders initiate rotation,
+      // followed by the hips, knees and finally the trailing arms.
+      const lead = b === 'Head' || b === 'Neck' ? 1.65 : b === 'Spine2' ? 1.4 : 1;
       springStep(s.p, t[0], this.omega, dt);
-      springStep(s.y, t[1], this.omega, dt);
+      springStep(s.y, t[1], this.omega * lead, dt);
       springStep(s.r, t[2], this.omega, dt);
     }
     this.apply();

@@ -29,6 +29,7 @@ let audioStartResult: () => Promise<void> = () => Promise.resolve();
 class FakeAudio {
   start = vi.fn(() => audioStartResult());
   pause = vi.fn();
+  finishRide = vi.fn();
   resume = vi.fn();
   update = vi.fn();
   onEvent = vi.fn();
@@ -116,6 +117,99 @@ const key = (type: 'keydown' | 'keyup', code: string) => {
 };
 
 describe('SurfGame', () => {
+  it('finishes the fixed course on real controls, replays without rescoring, then races the PB on the opposite break', async () => {
+    const store = createSurfStore();
+    const game = new SurfGame(canvas, store, { pierSoon: true });
+    await game.load();
+    clock = performance.now();
+    frame();
+    const ride = (side: 'left' | 'right') => {
+      const turn = side === 'left' ? 'ArrowLeft' : 'ArrowRight';
+      game.start(side, 'pier');
+      expect(store.getState().distance).toBeGreaterThan(290);
+      for (let i = 0; i < 160 && store.getState().phase === 'playing'; i++) {
+        if (i === 1) key('keydown', turn);
+        if (i === 2) key('keyup', turn);
+        if (i > 0 && i % 4 === 0) {
+          key('keydown', 'ArrowUp');
+          key('keyup', 'ArrowUp');
+        }
+        frame(250);
+        const gap = store.getState().ghostGap;
+        if (side === 'left' && i === 10) expect(gap).toBeCloseTo(0, 6);
+      }
+    };
+    ride('right');
+    const first = store.getState();
+    expect(first.phase).toBe('replay');
+    expect(first.run).toMatchObject({ end: 'cleared', pier: { newBest: true } });
+    expect(first.score).toBeGreaterThanOrEqual(1000);
+    for (let i = 0; i < 23; i++) frame(250);
+    expect(store.getState().phase).toBe('results');
+    game.playReplay();
+    expect(store.getState().phase).toBe('replay');
+    game.skipReplay();
+    expect(store.getState().run).toBe(first.run);
+    expect(game.scoring.score).toBe(first.score);
+    game.setFrozen(true); // reduced motion suppresses the automatic replay
+    ride('left');
+    expect(store.getState().phase).toBe('results');
+    expect(store.getState().run).toMatchObject({
+      end: 'cleared', score: first.score, durationSec: first.run!.durationSec, pier: { newBest: false },
+    });
+    game.quitToTitle();
+    game.start('right', 'free');
+    frame();
+    expect(store.getState().distance).toBeLessThan(25);
+    expect(store.getState().ghostGap).toBeNull();
+    game.dispose();
+  });
+
+  it('keeps the normal turn rate on skip and never puts a tutorial in the timed challenge', async () => {
+    const store = createSurfStore();
+    const game = new SurfGame(canvas, store);
+    await game.load();
+    clock = performance.now();
+    frame();
+    game.start('left', 'free', true);
+    frame(250);
+    expect(game.surfer.state.time).toBeLessThan(0.1);
+    game.skipLesson();
+    expect(store.getState().lesson).toBeNull();
+    const t = game.surfer.state.time;
+    frame(250);
+    expect(game.surfer.state.time - t).toBeCloseTo(0.25);
+    game.pause();
+    game.start('left', 'pier', true);
+    frame(250);
+    expect(game.surfer.state.time).toBeCloseTo(0.25);
+    expect(store.getState().lesson).toBeNull();
+    game.dispose();
+  });
+
+  it('banks a barrel still in progress at the finish and clears the audio filter', async () => {
+    const store = createSurfStore();
+    const game = new SurfGame(canvas, store);
+    await game.load();
+    clock = performance.now();
+    frame();
+    game.setFrozen(true);
+    game.start('right', 'pier');
+    vi.spyOn(game.pier, 'step').mockImplementationOnce(() => {
+      const s = game.surfer.state;
+      s.inTube = true;
+      s.tubeTime = 1.25;
+      game.bus.emit({ type: 'shotThePier', time: s.time, inTube: true });
+    });
+    frame();
+    expect(store.getState().run).toMatchObject({
+      end: 'cleared', longestTube: 1.25, score: (2000 + 625) * 2, pier: { medal: 'gold' },
+    });
+    expect(defaultMusic.setMuffleHz).toHaveBeenLastCalledWith(20000);
+    expect(audioInstances[0]!.finishRide).toHaveBeenCalledOnce();
+    game.dispose();
+  });
+
   it('loads to the title and keeps rendering behind the menu', async () => {
     const store = createSurfStore();
     const game = new SurfGame(canvas, store);

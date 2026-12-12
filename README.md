@@ -4,7 +4,7 @@ A personal resume site styled as a PS2 game menu. A live breaking wave, which is
 
 | Menu item | Route | What it is |
 |---|---|---|
-| FREE SURF (pre-selected) | `/surf` | The surf game (choose LEFT/RIGHT, GUIDE, then DROP IN) |
+| FREE SURF (pre-selected) | `/surf` | Choose Free Surf or Crystal Pier Run, select a break, then DROP IN |
 | RIDER PROFILE | `/profile` | Player card: photo, name, title, bio, what I'm looking for, skill bars |
 | CAREER MODE | `/career` | The resume: seasons newest first, each expandable; DOWNLOAD RESUME (PDF) |
 | TROPHY ROOM | `/trophies` | Portfolio: project cards, each opening a detail card with PLAY/VIEW and CODE links |
@@ -75,24 +75,39 @@ The soundtrack is the tracks in `content/tracks/tracks.json` that have `"surf": 
 
 ## Surf game (`/surf`)
 
+**Free Surf** gives you a new wave schedule each time. With Guide on, your first ride slows down the opening turn. Hold the arrow toward the lip (→ on a right, ← on a left), release when the marker hits green, then tap ↑ once a second. Press K or tap SKIP to go straight to normal speed. Choose FIRST RIDE on the title menu to repeat the lesson.
+
+**Crystal Pier Run** gives you 40 seconds to ride through the pier. Every retry uses the same wave. Aim through the open lane on the face, well clear of the wooden pilings.
+
+| Medal | Goal |
+|---|---|
+| Bronze | Clear both rows of pilings |
+| Silver | Land an air and clear the pier |
+| Gold | Ride through the centre of the pier inside the barrel and make it out the far side |
+
+After a successful pass, watch your finish in slow motion or skip straight to the results. The best ride on this device becomes a ghost you can race on either break. The highest medal wins, then the fastest time, then the highest score. GHOST on the course menu toggles the ghost. The game stores the winning controls locally in `zf-crystal-pier-v1`. Increment the version in `src/surf/game/PierRun.ts` when changing the course or physics.
+
 | Input | On the face | In the air |
 |---|---|---|
-| ← / → | Carve (screen-relative). Held, the board keeps turning: up, round past straight up and back toward the curl; let go and the turn stops on the spot — with no key held nothing turns the board (carve your own bottom turns). Held at the lip = snap. Cut back toward the curl, then carve up into the lip or the whitewater (keep holding, or let go and press again) = ROUNDHOUSE: it bounces you back down the line. **Let go at the lip to launch** (not just after letting go of a cutback) | Spin |
-| ↑ | Pump (works the face, not the flats; rhythm beats mashing) | — |
-| ↓ | Stall (the curl catches you; let go early to pump out of the barrel) | — |
-| Space | Hold to crouch (you keep riding and carving), release to ollie — hold longer to pop higher (full height after ½ s; a tap is a small hop) | — |
+| ← / → | Hold to carve. Release to hold your line. Hold at the lip for a snap or release there to launch. Cut back, then carve into the lip or whitewater for a roundhouse. | Spin |
+| ↑ | Pump on the face. Rhythmic taps build speed. | — |
+| ↓ | Stall to let the curl catch up. Release early to pump out of the barrel. | — |
+| Space | Hold to crouch, release to ollie. The jump reaches full height after ½ second of charge. | — |
 | W / A / S / D (hold) | — | Method / Rail / Stalefish / Indy |
 | G (title) | Toggle the GUIDE coach | — |
-| Esc | Pause (on the title: back to the menu) | Pause |
+| Esc | Pause or resume. At the title, return to the site menu. | Pause |
 
-- **Phones (landscape):** a four-way pad on the left; on the right, the grabs (METHOD, RAIL, STALE, INDY) in two columns with OLLIE under the thumb in the corner (hold it to crouch, let go to pop, like Space). Pause is at the top centre. Held portrait, the game asks you to rotate.
+- **Phones** use the left pad to turn, pump and stall. Hold OLLIE on the right and release to jump. The four grabs appear in the air. Pause sits beside the music controls. Rotating to portrait pauses the ride until you return to landscape and resume.
+- **Carving** builds speed. Cross the wave face and release a bottom turn into an uphill line, then do the opposite near the top. Each controlled turn earns 150 points before repeat penalties.
+- **Combos** last 1.5 seconds between moves. The bar under the points shows how long you have to link the next move. Airs, barrels and floaters hold it open. Each different trick increases the multiplier, repeats score half and a wipeout costs the unbanked points.
+- **Grabs** must last at least 0.2 seconds. Only the longest continuous grab of an air counts. Landing a charged ollie, lip air or spin squarely earns a 125-point bonus.
 - **RIGHT / LEFT** follow the surf convention: a RIGHT peels to your right as you face the beach.
 - **The break chases you.** Sit still and the curl swallows you in about 5 s. Carve down the line and pump on the face to stay ahead. Every 10–20 s a ⚡ FAST SECTION speeds the peel up by 30–50% and a **peak** starts to form 15–25 m down the line: a hump of wave rising taller and steeper, spray feathering off its top.
 - **Race the peak.** You have 3.5–4.5 s (the coach calls ▲ PUMP! if you are falling behind). Then it pitches and the whole stretch back to the curl breaks at once. On or past the peak: the new barrel is right behind you and you score SECTION MADE (500) — stall into it or keep racing. Short of it: **CLOSED OUT**.
 - **Air off the peak** instead: its steeper, taller face pops you higher (crest air or ollie), and a clean landing scores a SECTION AIR bonus (750) on top of the trick.
 - **Barrels:** stall as the curl arrives to get tubed. Pump to get out before it closes.
 - **GUIDE ON** (the default; remembered) shows a ▲ PUMP! coach prompt when you need speed.
-- **Camera:** it rides behind you on the curl side, cuts into the barrel when you are tubed, pulls back in the air, and cuts underwater on a wipeout.
+- **The camera** follows from the shore side, eases around the curl and lines up with the gap under the pier. It cuts inside the barrel, pulls back for airs and goes underwater on a wipeout.
 - **Music:** the site soundtrack keeps playing. It is muffled inside the tube and ducked while paused.
 - `/surf?debug`: live tuning sliders for `src/surf/config.ts`, fps / draw calls / triangles, and a wave-frame gizmo.
 - **Your avatar:** edit `SURFER_LOOK` in `src/surf/config.ts` (hair, skin, outfit colours, board text, or `boardImage` for your own deck art, 256 px or smaller).

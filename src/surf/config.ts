@@ -67,6 +67,10 @@ export const SURF_CONFIG = {
     carveLag: 0.12,
     /** Speed bled while a carve is held (m/s²). */
     carveBleed: 0.7,
+    /** Speed (m/s) recovered by releasing a loaded rail into the next climb or descent. */
+    railDrive: 0.55,
+    /** Upper limit for speed gained from the rail, in m/s. */
+    railDriveLimit: 10.6,
     pumpImpulse: 3.35,
     /** Fixed speed cost per pump: spamming (low efficiency) nets less than rhythm. */
     pumpCost: 0.35,
@@ -257,12 +261,11 @@ export const SURF_CONFIG = {
     fov: 62,
     /** The tube view's wider lens (vertical degrees): the rider fills under half the frame and the eye stays in view. */
     tubeFov: 85,
-    /** Chase (a close bird's-eye view from behind): this far behind the rider along their travel direction (m) … */
-    chaseBack: 3.5,
-    /** … this high above them (m; floored above the local crest) … */
-    chaseHeight: 4,
-    /** … looking down at the point this far ahead of them along their travel direction (m). */
-    chaseAhead: 3,
+    /** Open face camera, metres from the board. Offset toward shore to see the rail below the lip. */
+    chaseBack: 4.4,
+    chaseHeight: 2.25,
+    chaseShore: 1.95,
+    chaseAhead: 2.6,
     /**
      * The chase's travel direction eases toward the board's heading (shortest arc) at this rate (1/s):
      * carves don't whip the camera, and a cutback swings it round behind the new line.

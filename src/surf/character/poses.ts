@@ -83,7 +83,7 @@ const STANCE: PoseBones = {
 const TUCK: PoseBones = { LeftUpLeg: [-65, 0, 18], LeftLeg: [105, 0, 0], RightUpLeg: [-65, 0, -18], RightLeg: [105, 0, 0] };
 
 /** Bottom turn: compressed, knees deep, chest forward over the front foot (Spine roll + = toward the nose). */
-const BOTTOM_LEGS: PoseBones = { LeftUpLeg: [-62, 0, 22], LeftLeg: [108, 0, 0], LeftFoot: [-40, 0, -10], RightUpLeg: [-62, 0, -22], RightLeg: [108, 0, 0], RightFoot: [-40, 0, 10] };
+const BOTTOM_LEGS: PoseBones = { LeftUpLeg: [-67, 0, 22], LeftLeg: [116, 0, 0], LeftFoot: [-43, 0, -10], RightUpLeg: [-67, 0, -22], RightLeg: [116, 0, 0], RightFoot: [-43, 0, 10] };
 /** Top turn / cutback: tall, legs nearly straight, upper body upright and back over the tail (Spine roll −). */
 const TOP_LEGS: PoseBones = { LeftUpLeg: [-6, 0, 22], LeftLeg: [12, 0, 0], LeftFoot: [-6, 0, -10], RightUpLeg: [-6, 0, -22], RightLeg: [12, 0, 0], RightFoot: [-6, 0, 10] };
 
@@ -91,8 +91,8 @@ const pose = (overrides: PoseBones): Pose => ({ bones: { ...STANCE, ...overrides
 
 export const POSES: Record<PoseName, Pose> = {
   stance: pose({}),
-  carveToe: pose({ Hips: [22, -15, 0], Spine: [20, 0, 0], LeftUpLeg: [-38, 0, 22], LeftLeg: [65, 0, 0], RightUpLeg: [-38, 0, -22], RightLeg: [65, 0, 0], LeftArm: [10, -25, -40], RightArm: [10, -25, 40] }),
-  carveHeel: pose({ Hips: [-8, -15, 0], Spine: [-18, 0, 0], Head: [5, -35, 0], LeftUpLeg: [-35, 0, 22], LeftLeg: [60, 0, 0], RightUpLeg: [-35, 0, -22], RightLeg: [60, 0, 0], LeftArm: [0, -35, -30], RightArm: [0, -35, 30] }),
+  carveToe: pose({ Hips: [22, -15, 0], Spine: [20, 0, 7], Spine2: [0, 9, 0], LeftUpLeg: [-45, 0, 22], LeftLeg: [78, 0, 0], RightUpLeg: [-45, 0, -22], RightLeg: [78, 0, 0], LeftArm: [10, -25, -55], RightArm: [10, -25, 30] }),
+  carveHeel: pose({ Hips: [-8, -15, 0], Spine: [-18, 0, -5], Spine2: [0, -38, 0], Head: [5, -35, 0], LeftUpLeg: [-40, 0, 22], LeftLeg: [72, 0, 0], RightUpLeg: [-40, 0, -22], RightLeg: [72, 0, 0], LeftArm: [0, -35, -40], RightArm: [0, -35, 20] }),
   // Toe-rail bottom turn (frontside, the wave on the chest side): driving through the toe rail,
   // the rear (left) hand reaching down to the face in front, the front arm out over the nose.
   bottomTurnToe: pose({ ...BOTTOM_LEGS, Hips: [28, -15, 0], Spine: [24, 0, 18], Spine1: [12, 0, 0], Spine2: [0, -20, 0], Head: [-40, -30, 0], LeftArm: [10, -50, -50], LeftForeArm: [0, 10, 0], RightArm: [10, 30, 25] }),
@@ -109,7 +109,7 @@ export const POSES: Record<PoseName, Pose> = {
   // Loading the ollie (key held): sat down low over the board, chest over the knees, arms drawn back
   // ready to swing up — the spring before the pop.
   load: pose({ Hips: [34, -15, 0], Spine: [26, 0, 0], Spine1: [8, 0, 0], Head: [-30, -30, 0], LeftUpLeg: [-70, 0, 30], LeftLeg: [115, 0, 0], LeftFoot: [-45, 0, -14], RightUpLeg: [-70, 0, -30], RightLeg: [115, 0, 0], RightFoot: [-45, 0, 14], LeftArm: [-35, 20, -35], RightArm: [-35, 20, 35] }),
-  pump: pose({ Spine: [22, 0, 0], LeftUpLeg: [-42, 0, 22], LeftLeg: [75, 0, 0], RightUpLeg: [-42, 0, -22], RightLeg: [75, 0, 0] }),
+  pump: pose({ Spine: [24, 0, 12], Spine2: [0, -25, 0], LeftUpLeg: [-53, 0, 22], LeftLeg: [90, 0, 0], RightUpLeg: [-53, 0, -22], RightLeg: [90, 0, 0] }),
   stall: pose({ Hips: [-12, -15, 0], Spine: [-22, 0, 0], LeftUpLeg: [-38, 0, 22], LeftLeg: [65, 0, 0], RightUpLeg: [-12, 0, -22], RightLeg: [18, 0, 0], LeftArm: [0, 0, -20], RightArm: [0, 0, 20] }),
   ollie: pose({ ...TUCK, Spine: [25, 0, 0], LeftArm: [0, 10, -30], RightArm: [0, 10, 30] }),
   grabMethod: pose({ ...TUCK, Spine: [-15, 0, 0], Head: [-10, -55, 0], LeftArm: [-40, 0, -80] }),
@@ -117,7 +117,7 @@ export const POSES: Record<PoseName, Pose> = {
   grabStalefish: pose({ ...TUCK, Spine: [10, 0, 0], Spine2: [0, 20, 0], LeftArm: [-60, 0, -85] }),
   grabIndy: pose({ ...TUCK, Spine: [40, 0, 0], RightArm: [45, 0, 80] }),
   spinTuck: pose({ ...TUCK, Spine: [20, 0, 0], LeftArm: [0, -50, -70], RightArm: [0, -50, 70] }),
-  land: pose({ Spine: [30, 0, 0], LeftUpLeg: [-50, 0, 22], LeftLeg: [85, 0, 0], RightUpLeg: [-50, 0, -22], RightLeg: [85, 0, 0], LeftArm: [0, 10, -40], RightArm: [0, 10, 40] }),
+  land: pose({ Spine: [30, 0, 5], LeftUpLeg: [-62, 0, 22], LeftLeg: [104, 0, 0], RightUpLeg: [-62, 0, -22], RightLeg: [104, 0, 0], LeftArm: [0, 10, -32], RightArm: [0, 10, 32] }),
   wipeout: pose({ Spine: [-40, 0, 0], Head: [-30, 0, 0], LeftArm: [0, 0, 40], RightArm: [0, 0, -40], LeftUpLeg: [-20, 0, 40], RightUpLeg: [-20, 0, -40], LeftLeg: [30, 0, 0], RightLeg: [30, 0, 0] }),
 };
 

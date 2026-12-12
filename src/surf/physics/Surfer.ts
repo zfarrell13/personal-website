@@ -4,6 +4,7 @@ import { clamp, DEG, smoothstep, wrapAngle } from '../math/scalar';
 import type { WaveParam, WaveShape } from '../wave/WaveShape';
 import type { EventBus, GrabKind, GrabRecord, LaunchKind, SurfEvent, WipeoutReason } from './events';
 import type { SurferInput } from './input';
+import { RailDrive } from './RailDrive';
 
 export type SurferMode = 'riding' | 'airborne' | 'wipeout' | 'kickedOut';
 
@@ -219,6 +220,7 @@ export class Surfer {
   private floatStart = 0;
   private slowTime = 0;
   private carveAccum = 0;
+  private readonly rail = new RailDrive();
   private carveDir = 0;
   private grabStart = 0;
   /** The spin input on the current tick (read by enterAir for the spin latch). */
@@ -326,6 +328,7 @@ export class Surfer {
     this.nearTop = false;
     this.topPending = false;
     this.slowTime = 0;
+    this.rail.reset();
     this.carveAccum = 0;
     this.carveDir = 0;
     this.spinInput = 0;
@@ -765,14 +768,29 @@ export class Surfer {
     }
     this.trackCarve(input.carve, Math.abs(ang));
 
+    // A loaded rail returns energy along the player's chosen line. Keep the heading
+    // untouched and use the actual speed here so a simultaneous pump stacks correctly.
+    if (s.stalling || s.floating || this.rebound || s.param.t <= 0 || along < c.gripSpeed) {
+      this.rail.reset();
+    } else {
+      const turn = this.rail.step(s.p.y / this.crestAt(s.param.x).y, sign, ang, this.line ?? 0);
+      if (turn) {
+        const speed = rel.length();
+        const gain = clamp(c.railDriveLimit - speed, 0, c.railDrive);
+        rel.multiplyScalar(1 + gain / speed);
+        this.emit({ type: 'railDrive', time: s.time, bottom: turn > 0, gain });
+      }
+    }
+
     // --- pump: along the board's line, efficiency min(1, since/period), minus a fixed cost. A pump
     // works the face: the net gain scales with the local steepness, from pumpFlatGain on the flats
     // (weak, never nothing) to full on a steep face. ---
     if (input.pump) {
       const eff = Math.min(1, s.sincePump / c.pumpPeriod);
       const face = c.pumpFlatGain + (1 - c.pumpFlatGain) * smoothstep(c.pumpMinSteepness, c.pumpFullSteepness, steep);
-      const speed = Math.max(0, sp + (c.pumpImpulse * eff - c.pumpCost) * face);
-      if (sp > 1e-3) rel.multiplyScalar(speed / sp);
+      const before = rel.length();
+      const speed = Math.max(0, before + (c.pumpImpulse * eff - c.pumpCost) * face);
+      if (before > 1e-3) rel.multiplyScalar(speed / before);
       else rel.copy(this.e1).multiplyScalar(speed);
       s.sincePump = 0;
       this.emit({ type: 'pump', time: s.time, efficiency: eff });
@@ -1048,6 +1066,7 @@ export class Surfer {
 
   /** Leave the surface. `kind` null = a silent floater mount / dismount: no launched / landed events. */
   private enterAir(kind: LaunchKind | null): void {
+    this.rail.reset();
     const s = this.state;
     if (s.inTube) this.emit({ type: 'tubeExit', time: s.time, duration: s.time - this.tubeStart });
     s.inTube = false;
@@ -1280,6 +1299,7 @@ export class Surfer {
       revert: reverse,
       ollie: s.launchKind === 'ollie',
       airTime: s.airTime,
+      clean: Math.min(off, 180 - off) <= 12,
     });
     this.grabs = [];
     s.airYaw = 0;

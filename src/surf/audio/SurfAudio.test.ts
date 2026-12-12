@@ -66,6 +66,20 @@ afterEach(() => {
 });
 
 describe('SurfAudio', () => {
+  it('gives snaps, clean landings and a driving rail separate short water accents', () => {
+    const audio = new SurfAudio();
+    const ctx = ctxs[0]! as unknown as { createBufferSource: ReturnType<typeof vi.fn> };
+    const before = ctx.createBufferSource.mock.calls.length;
+    audio.onEvent({ type: 'snap', time: 0 });
+    audio.onEvent({ type: 'railDrive', time: 1, gain: 0.5, bottom: true });
+    audio.onEvent({ type: 'landed', time: 2, grabs: [], clean: true, airTime: 1, spinDeg: 0, revert: false, ollie: true });
+    audio.onEvent({ type: 'railDrive', time: 3, gain: 0, bottom: false });
+    expect(ctx.createBufferSource.mock.calls.length).toBe(before + 3);
+    const durations = ctx.createBufferSource.mock.results.slice(-3).map((r) => r.value.stop.mock.calls[0][0]);
+    expect(new Set(durations).size).toBe(3);
+    expect(Math.max(...durations)).toBeLessThan(0.5);
+    audio.dispose();
+  });
   it('plays no music: no audio element is ever created', async () => {
     const audio = new SurfAudio();
     await audio.start();

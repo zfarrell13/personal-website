@@ -3,6 +3,7 @@ import { retroMaterial, retroTexture } from '@/retro/retroMaterial';
 import { PEAK_GLSL_HEADER, PEAK_NORMAL_GLSL, PEAK_POSITION_GLSL } from '../wave/peak';
 import { SHALLOWS, SHALLOWS_GLSL } from './shallows';
 import { SKY_GLSL, seaReflection, skyUniforms } from './sky';
+import { BoardContact, CONTACT_GLSL, CONTACT_HEADER } from './BoardContact';
 
 export interface WaveUniforms {
   uTime: { value: number };
@@ -158,9 +159,10 @@ const FACE_NORMAL_GLSL = /* glsl */ `
  * reflection into a Lambert shader. Pure string surgery (unit-tested). The peak scales the rest shape
  * exactly as WaveShape.heightScale does (normals included), before the ripple and the lip.
  */
-export function injectWaveShader(shader: Pick<WebGLProgramParametersWithUniforms, 'uniforms' | 'vertexShader' | 'fragmentShader'>, u: WaveUniforms): void {
-  Object.assign(shader.uniforms, u, skyUniforms, seaReflection);
+export function injectWaveShader(shader: Pick<WebGLProgramParametersWithUniforms, 'uniforms' | 'vertexShader' | 'fragmentShader'>, u: WaveUniforms, contact = new BoardContact()): void {
+  Object.assign(shader.uniforms, u, skyUniforms, seaReflection, contact.uniforms);
   shader.vertexShader =
+    'varying vec3 vWaterPoint;\n' +
     'uniform float uTime;\nuniform float uTravel;\nattribute float aFoam;\nattribute float aFace;\nattribute float aLip;\nattribute float aRise;\nvarying float vFoam;\nvarying float vFace;\nvarying vec2 vFoamUv;\nvarying vec2 vSea;\nvarying float vHeight;\nvarying float vRise;\nvarying float vT;\nvarying vec3 vAlongView;\n' +
     PEAK_GLSL_HEADER +
     shader.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${PEAK_NORMAL_GLSL}`).replace(
@@ -169,6 +171,7 @@ export function injectWaveShader(shader: Pick<WebGLProgramParametersWithUniforms
 ${PEAK_POSITION_GLSL}
   transformed += objectNormal * (sin(position.x * 1.7 + uTime * 2.3) * sin(position.z * 1.3 - uTime * 1.9)) * 0.035;
 ${LIP_GLSL}
+  vWaterPoint = transformed;
   vFoam = aFoam;
   vFace = aFace;
   vSea = position.xz;
@@ -181,6 +184,7 @@ ${LIP_GLSL}
   vFoamUv = vec2((position.x + uTravel) / 7.0, uv.y * 9.0 + position.z * 0.05 - aLip * uTime * 1.5);`,
     );
   shader.fragmentShader =
+    CONTACT_HEADER +
     'uniform sampler2D uFoamTex;\nuniform vec3 uSSS;\nuniform float uTime;\nuniform float uTravel;\nuniform float uReflect;\nvarying float vFoam;\nvarying float vFace;\nvarying vec2 vFoamUv;\nvarying vec2 vSea;\nvarying float vHeight;\nvarying float vRise;\nvarying float vT;\nvarying vec3 vAlongView;\n' +
     SKY_GLSL +
     SHALLOWS_GLSL +
@@ -202,7 +206,7 @@ ${FACE_GLSL}`,
   // Self-lit foam is for daylight above the water; from below (the wipeout cut, uReflect = 0) it stays dim.
   totalEmissiveRadiance += (diffuseColor.rgb * (0.45 * foamCover + 0.25 * foamMilky) + 0.35 * foamSparkle) * uReflect;`,
       )
-      .replace('#include <opaque_fragment>', `${SKY_REFLECTION_GLSL}\n#include <opaque_fragment>`);
+      .replace('#include <opaque_fragment>', `${SKY_REFLECTION_GLSL}\n${CONTACT_GLSL}\n#include <opaque_fragment>`);
 }
 
 /** 64×64 value-noise texture for scrolling foam (generated, no assets). */
@@ -236,7 +240,7 @@ export function makeFoamTexture(seed = 1): DataTexture {
   return tex;
 }
 
-export function createWaveMaterial(): { material: MeshLambertMaterial; uniforms: WaveUniforms } {
+export function createWaveMaterial(contact = new BoardContact()): { material: MeshLambertMaterial; uniforms: WaveUniforms } {
   const uniforms: WaveUniforms = {
     uTime: { value: 0 },
     uTravel: { value: 0 },
@@ -248,7 +252,7 @@ export function createWaveMaterial(): { material: MeshLambertMaterial; uniforms:
   const snap = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     snap.call(material, shader, renderer);
-    injectWaveShader(shader, uniforms);
+    injectWaveShader(shader, uniforms, contact);
   };
   material.customProgramCacheKey = () => 'retro-snap-wave';
   return { material, uniforms };

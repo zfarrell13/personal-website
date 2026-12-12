@@ -27,25 +27,53 @@ const flat = (v: Vector3) => new Vector3(v.x, 0, v.z).normalize();
 const RIDER_HEIGHT = 1.5;
 
 describe('cameraGoal', () => {
-  it('chase: a close bird’s-eye view from behind — behind the rider along their travel, high above the crest, looking down at a point ahead of them', () => {
+  it('keeps the board, tail and chest visible past the pitching lip during the opening turn', () => {
+    for (const { columns, rows } of [SURF_CONFIG.mesh, { columns: 112, rows: 44 }]) {
+      const { cfg, wave, surfer, s } = world();
+      const water = new Mesh(buildWaveGeometry(wave, columnsX(columns, cfg.wave.xMin, cfg.wave.xMax), rows), new MeshBasicMaterial({ side: DoubleSide }));
+      const rig = new CameraRig(new PerspectiveCamera(), cfg.camera, wave);
+      rig.snap(s, 'left');
+      for (let i = 0; i < 90; i++) {
+        surfer.step({ ...NO_INPUT, carve: i >= 30 && i < 60 ? 1 : 0 }, 1 / 120);
+        if (i % 6 !== 0) continue;
+        rig.update(s, s.p, 'left', false, 1 / 20);
+        for (const [up, back] of [[0.1, 0], [0.11, -0.7], [0.8, 0]] as const) {
+          const line = s.p.clone().addScaledVector(s.normal, up).addScaledVector(s.heading, back).sub(rig.pos);
+          const range = line.length();
+          const ray = new Raycaster(rig.pos, line.normalize(), 0, range - 0.04);
+          expect(ray.intersectObject(water).length, 't=' + s.time + ', up=' + up + ', back=' + back).toBe(0);
+        }
+      }
+      water.geometry.dispose();
+      water.material.dispose();
+    }
+  });
+  it('chase frames the open face from shore with the horizon visible above the wave', () => {
     const { wave, s } = world(); // canonical frame = a LEFT: the rider travels +x
+    s.p.x = 10; // open face, clear of the pitching lip at the drop-in
     s.heading.set(1, 0, 0);
     const g = cameraGoal(s, 'left', 'chase', wave, goal());
     expect(g.pos.x).toBeCloseTo(s.p.x - C.chaseBack, 9);
-    expect(g.pos.z).toBeCloseTo(s.p.z, 9);
+    expect(g.pos.z).toBeCloseTo(s.p.z + C.chaseShore, 9);
     expect(g.pos.y).toBeGreaterThanOrEqual(s.p.y + C.chaseHeight - 1e-9);
     expect(g.pos.y).toBeGreaterThanOrEqual(wave.crestY(g.pos.x) + CAMERA_OFFSETS.crestClearance - 1e-9);
     expect(g.pos.y).toBeGreaterThanOrEqual(wave.crestY(s.p.x) + CAMERA_OFFSETS.crestClearance - 1e-9);
     expect(g.look.x).toBeCloseTo(s.p.x + C.chaseAhead, 9);
-    expect(g.look.y).toBeLessThan(g.pos.y - 3); // looking down
+    expect(g.look.z).toBeLessThan(s.p.z);
+    const pitch = Math.asin((g.pos.y - g.look.y) / g.pos.distanceTo(g.look)) * 180 / Math.PI;
+    expect(pitch).toBeGreaterThan(10);
+    expect(pitch).toBeLessThan(C.fov / 2 - 8);
   });
   it('sits behind the actual travel direction, whichever way the rider is going', () => {
     const { wave, s } = world();
+    s.p.x = 10;
     const yaw = 30 * (Math.PI / 180);
     for (const h of [new Vector3(Math.cos(yaw), -0.3, -Math.sin(yaw)), new Vector3(-1, 0, 0.2), new Vector3(-0.3, 0.1, 1)]) {
       s.heading.copy(h).normalize();
       const g = cameraGoal(s, 'left', 'chase', wave, goal());
-      expect(flat(new Vector3().subVectors(s.p, g.pos)).dot(flat(s.heading))).toBeCloseTo(1, 9);
+      const alignment = flat(new Vector3().subVectors(s.p, g.pos)).dot(flat(s.heading));
+      if (h.x < 0) expect(alignment).toBeCloseTo(1, 9);
+      else expect(alignment).toBeGreaterThan(0.9);
       expect(g.pos.y).toBeGreaterThanOrEqual(wave.crestY(g.pos.x) + CAMERA_OFFSETS.crestClearance - 1e-9);
     }
   });
@@ -150,13 +178,14 @@ describe('CameraRig', () => {
     const rig = new CameraRig(new PerspectiveCamera(), SURF_CONFIG.camera, wave);
     s.heading.set(1, 0, 0);
     rig.snap(s, 'left');
+    const initial = flat(new Vector3().subVectors(s.p, rig.pos));
     const yaw = 40 * (Math.PI / 180);
     s.heading.set(Math.cos(yaw), 0, Math.sin(yaw));
     for (let i = 0; i < 6; i++) rig.update(s, s.p, 'left', false, 1 / 60); // 0.1 s
     const back = flat(new Vector3().subVectors(s.p, rig.pos));
-    expect(Math.acos(back.x) / (Math.PI / 180)).toBeLessThan(10);
+    expect(back.angleTo(initial) / (Math.PI / 180)).toBeLessThan(10);
     for (let i = 0; i < 300; i++) rig.update(s, s.p, 'left', false, 1 / 60);
-    expect(flat(new Vector3().subVectors(s.p, rig.pos)).dot(flat(s.heading))).toBeGreaterThan(0.999);
+    expect(rig.pos.distanceTo(cameraGoal(s, 'left', 'chase', wave, goal()).pos)).toBeLessThan(0.01);
   });
   it('the tube camera keeps its side while the heading wavers around straight to shore: it never jumps or crowds the rider', () => {
     const { wave, s } = world();
@@ -183,9 +212,10 @@ describe('CameraRig', () => {
     expect(minDist).toBeGreaterThanOrEqual(1.5);
     expect(maxJump).toBeLessThan(0.3);
   });
-  it('cuts to the tube view after tubeCutIn s in the barrel and back after tubeCutOut s out of it', () => {
+  it('with the rider in clear sight, waits tubeCutIn and tubeCutOut before switching views', () => {
     const { wave, s } = world();
-    const rig = new CameraRig(new PerspectiveCamera(), SURF_CONFIG.camera, wave);
+    // With a full profile the new low camera can be occluded and must cut immediately.
+    const rig = new CameraRig(new PerspectiveCamera(), SURF_CONFIG.camera, { params: wave.params, crestY: (x) => wave.crestY(x) });
     rig.snap(s, 'left');
     s.inTube = true;
     s.p.set(-1, 0.6, 2);
@@ -946,6 +976,7 @@ describe('title / attract shot', () => {
     // The chase is untouched by the title shot: the goal it cuts to is the chase goal.
     const c = cameraGoal(s, 'right', 'chase', wave, goal());
     expect(rig.pos.distanceTo(c.pos)).toBeLessThan(0.5);
-    expect(pitchOf(rig.pos, rig.look)).toBeGreaterThan(25);
+    expect(pitchOf(rig.pos, rig.look)).toBeGreaterThan(10);
+    expect(pitchOf(rig.pos, rig.look)).toBeLessThan(22);
   });
 });

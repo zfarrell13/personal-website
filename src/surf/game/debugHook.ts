@@ -1,10 +1,14 @@
 import type { SurferMode } from '../physics/Surfer';
 import type { Phase } from '../state/store';
 import type { CoachState } from './coach';
+import type { Course } from './PierRun';
 
 /** Read-only snapshot for Playwright and the debug panel. */
 export interface SurfDebugHook {
   frames: number;
+  elapsed: number;
+  course: Course;
+  ghost: boolean;
   phase: Phase;
   score: number;
   mode: SurferMode;

@@ -195,6 +195,14 @@ export class SurfAudio {
     void this.ctx.resume().catch(() => undefined);
   }
 
+  /** Keep the ocean and the finish sting, fade the rider's last inputs. */
+  finishRide(): void {
+    if (this.disposed) return;
+    this.setTubeDepth(0);
+    this.rumbleGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.2);
+    this.sprayGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.2);
+  }
+
   update(s: SurferState, speed: number, rumble: RumbleInput): void {
     const now = this.ctx.currentTime;
     const r = rumbleParams(rumble.distance, rumble.fast);
@@ -218,10 +226,37 @@ export class SurfAudio {
     if (e.type === 'tubeExit') {
       this.whoosh();
       if (e.duration > 2) this.hoot();
+    } else if (e.type === 'landed') {
+      this.sprayHit(1500, 190, e.clean ? 0.29 : 0.18, 0.22);
+    } else if (e.type === 'snap' || e.type === 'roundhouse') {
+      this.sprayHit(850, 5400, 0.28, e.type === 'roundhouse' ? 0.46 : 0.32);
+    } else if (e.type === 'railDrive' && e.gain > 0.1) {
+      this.sprayHit(600, 2400, 0.13, 0.23);
+    } else if (e.type === 'shotThePier') {
+      this.stinger();
     } else if (e.type === 'wipeout' || e.type === 'kickedOut') {
       this.setTubeDepth(0);
       if (e.type === 'wipeout' && e.reason === 'pierd') this.thunk();
     }
+  }
+
+  /** A short sweep through the existing surf noise, routed through the barrel filter. */
+  private sprayHit(from: number, to: number, level: number, duration: number): void {
+    if (this.disposed) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noise;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(from, t);
+    bp.frequency.exponentialRampToValueAtTime(to, t + duration);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(level, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.001, t + duration);
+    src.connect(bp).connect(g).connect(this.tubeLP);
+    src.start(t, Math.random() * 2);
+    src.stop(t + duration + 0.02);
   }
 
   /** PIER'D: a dull wooden thunk — a low sine dropping 110 → 45 Hz, gone in a quarter second. */

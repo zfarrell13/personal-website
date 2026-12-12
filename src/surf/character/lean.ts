@@ -1,5 +1,10 @@
 import { Vector3 } from 'three';
-import { DEG, smoothstep } from '../math/scalar';
+import { clamp, DEG, smoothstep } from '../math/scalar';
+
+/** Signed bank of the board into the working rail, in radians. */
+export function railBank(rate: number, waterSpeed: number, switched: boolean): number {
+  return clamp(rate * waterSpeed * 0.026, -0.6, 0.6) * (switched ? 1 : -1);
+}
 
 /**
  * Lip lean (playtest 5: "the steeper the face, the further he should be leaning back (away from the
@@ -20,7 +25,7 @@ export const LEAN_PAST_FROM = 0.5;
 export const LEAN_PAST_FULL = 0.95;
 /** … and the lean fades in over these steepnesses. */
 export const LEAN_FROM = 0.2;
-export const LEAN_FULL = 0.55;
+export const LEAN_FULL = 0.58;
 
 const UP = new Vector3(0, 1, 0);
 

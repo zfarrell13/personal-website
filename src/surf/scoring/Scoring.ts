@@ -3,7 +3,11 @@ import type { EventBus, GrabKind, SurfEvent } from '../physics/events';
 
 export type TrickName =
   | 'Ollie'
+  | 'Lip Air'
   | 'Snap'
+  | 'Bottom Turn'
+  | 'Top Turn'
+  | 'Clean Landing'
   | 'Roundhouse'
   | 'Floater'
   | 'Barrel'
@@ -23,7 +27,10 @@ export type TrickName =
 
 export const TRICK_BASE = {
   Ollie: 100,
+  lipAir: 300,
   Snap: 250,
+  railDrive: 150,
+  cleanLanding: 125,
   /** A cutback rebounded off the whitewater / lip back down the line (it replaces the snap on the way round). */
   Roundhouse: 500,
   Revert: 150,
@@ -36,6 +43,7 @@ export const TRICK_BASE = {
   floaterPerSec: 100,
   barrelPerSec: 500,
   grabBase: 200,
+  grabMinSec: 0.2,
   grabPerHalfSec: 150,
   spins: { 180: 300, 360: 700, 540: 1200, 720: 1800 } as Record<number, number>,
 } as const;
@@ -67,7 +75,9 @@ export function spinPoints(spinDeg: number): { name: TrickName; points: number }
 }
 
 export function grabPoints(heldSec: number): number {
-  return TRICK_BASE.grabBase + TRICK_BASE.grabPerHalfSec * Math.floor(heldSec / 0.5);
+  // Sim ticks accumulate fractional seconds. An exact 24-tick hold is valid at 120 Hz.
+  if (heldSec + 1e-8 < TRICK_BASE.grabMinSec) return 0;
+  return TRICK_BASE.grabBase + TRICK_BASE.grabPerHalfSec * Math.floor((heldSec + 1e-8) / 0.5);
 }
 
 /**
@@ -103,6 +113,12 @@ export class Scoring {
     return this.distinct.size > 0;
   }
 
+  /** Fraction left to link the next trick. Held at one through a barrel, air or floater. */
+  remaining(time: number): number {
+    if (!this.comboActive) return 0;
+    return Math.max(0, Math.min(1, 1 - (time - this.lastActivity) / this.cfg.comboWindow));
+  }
+
   reset(): void {
     this.score = 0;
     this.pot = 0;
@@ -122,10 +138,22 @@ export class Scoring {
         if (e.ollie) this.award('Ollie', TRICK_BASE.Ollie, e.time);
         const spin = spinPoints(e.spinDeg);
         if (spin) this.award(spin.name, spin.points, e.time);
-        for (const g of e.grabs) this.award(GRAB_NAMES[g.kind], grabPoints(g.heldSec), e.time);
+        else if (!e.ollie) this.award('Lip Air', TRICK_BASE.lipAir, e.time);
+        // Judge the longest continuous pose once per air. Cycling grab buttons
+        // cannot make four multiplier steps out of a single hop.
+        let best = e.grabs[0];
+        for (const g of e.grabs) if (!best || g.heldSec > best.heldSec) best = g;
+        const grab = best ? grabPoints(best.heldSec) : 0;
+        if (best && grab) this.award(GRAB_NAMES[best.kind], grab, e.time);
         if (e.revert) this.award('Revert', TRICK_BASE.Revert, e.time);
+        if (e.clean && (spin || !e.ollie || e.airTime >= 0.85)) {
+          // Reward a square touchdown without adding a free multiplier.
+          this.pot += TRICK_BASE.cleanLanding;
+          this.listener.onAward?.({ name: 'Clean Landing', points: TRICK_BASE.cleanLanding, repeated: false });
+        }
         this.touch(e.time);
       }),
+      bus.on('railDrive', (e) => this.award(e.bottom ? 'Bottom Turn' : 'Top Turn', TRICK_BASE.railDrive, e.time)),
       bus.on('snap', (e) => {
         this.lastSnap = this.award('Snap', TRICK_BASE.Snap, e.time);
       }),
@@ -137,10 +165,7 @@ export class Scoring {
       bus.on('floaterEnd', (e) => {
         if (e.landed) this.award('Floater', Math.round(TRICK_BASE.floaterBase + TRICK_BASE.floaterPerSec * e.duration), e.time);
       }),
-      bus.on('tubeExit', (e) => {
-        this.longestTube = Math.max(this.longestTube, e.duration);
-        this.award('Barrel', Math.round(TRICK_BASE.barrelPerSec * e.duration), e.time);
-      }),
+      bus.on('tubeExit', (e) => this.finishBarrel(e.duration, e.time)),
       bus.on('sectionMade', (e) => this.award('Section Made', TRICK_BASE.sectionMade, e.time)),
       bus.on('sectionAir', (e) => this.award('Section Air', TRICK_BASE.sectionAir, e.time)),
       bus.on('shotThePier', (e) =>
@@ -154,6 +179,12 @@ export class Scoring {
       bus.on('kickedOut', () => this.bank()),
     );
     return () => this.unsubscribe.splice(0).forEach((u) => u());
+  }
+
+  /** An exit, or crossing the Pier Run finish while still inside a barrel. */
+  finishBarrel(duration: number, time: number): void {
+    this.longestTube = Math.max(this.longestTube, duration);
+    this.award('Barrel', Math.round(TRICK_BASE.barrelPerSec * duration), time);
   }
 
   award(name: TrickName, basePoints: number, time: number): TrickAward {

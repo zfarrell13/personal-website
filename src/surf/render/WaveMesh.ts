@@ -3,6 +3,7 @@ import type { SurfConfig } from '../config';
 import type { WaveShape } from '../wave/WaveShape';
 import { buildWaveGeometry, columnsX } from './waveGeometry';
 import { createWaveMaterial, type WaveUniforms } from './waveMaterial';
+import { BoardContact } from './BoardContact';
 
 /**
  * The rendered ocean: the breaking wave and the sea around it as one surface with one water
@@ -13,12 +14,13 @@ export class WaveMesh {
   readonly group = new Group();
   readonly ocean: Mesh<BufferGeometry, MeshLambertMaterial>;
   readonly uniforms: WaveUniforms;
+  readonly contact = new BoardContact();
 
   constructor(
     private readonly shape: WaveShape,
     private readonly mesh: SurfConfig['mesh'],
   ) {
-    const { material, uniforms } = createWaveMaterial();
+    const { material, uniforms } = createWaveMaterial(this.contact);
     this.uniforms = uniforms;
     this.ocean = new Mesh(new BufferGeometry(), material);
     this.ocean.frustumCulled = false;

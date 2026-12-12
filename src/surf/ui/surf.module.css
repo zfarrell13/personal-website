@@ -4,102 +4,251 @@
    centre it and, unlike centring by alignment, never push its top out of reach. */
 .center { position: fixed; inset: 0; display: flex; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; pointer-events: auto; padding: 16px; }
 .center > * { margin: auto; }
+
+/* Title menu. The break rolls along the right side of the attract shot. */
+.titleScreen {
+  background: linear-gradient(100deg, rgb(6 17 63 / 48%), transparent 63%);
+  padding: 76px max(24px, 7vw) 84px;
+}
+.titleScreen .menuBack { position: fixed; top: 14px; left: 16px; padding: 8px 16px; min-height: 42px; }
+.titleScreen .startGrid { margin: auto 0; width: min(548px, 100%); }
+.location, .personal, .legendPlate, .brief, .tips, .hint {
+  font-family: var(--font-mono), monospace;
+}
+.location {
+  display: flex; gap: 10px; align-items: center;
+  font-size: 1.25rem; font-weight: normal; letter-spacing: 0.16em; color: #fff;
+  text-shadow: 1px 2px 0 #0b1b4e;
+}
+.location::before {
+  content: ''; width: 34px; height: 14px; transform: skewX(-19deg); margin-right: 2px;
+  background: linear-gradient(90deg,#ffe16b 36%,transparent 36% 44%,#fff 44% 72%,transparent 72% 80%,#73f6f6 80%);
+}
+.location span { color: #ffe16b; }
 .title {
-  margin: 0 0 8px;
-  font-size: clamp(2.4rem, 8vw, 5.5rem);
-  font-style: italic;
-  letter-spacing: 0.06em;
-  transform: skewX(-12deg);
-  color: #fff;
-  text-shadow: 4px 4px 0 #0a1a5c, 0 0 28px rgba(255, 255, 255, 0.55);
-  text-align: center;
+  margin: 6px 0 20px; font-size: min(3.68rem, 9vw); font-style: italic; letter-spacing: 0.022em;
+  line-height: 1.12; white-space: nowrap; transform: skewX(-10deg); color: white;
+  text-shadow: 3px 4px #0a1a5c, 5px 6px #3384ba, 0 0 30px #93deff;
 }
-/* Back to the site's title menu (top left of the game's title screen). */
-.menuBack { position: fixed; top: 14px; left: 16px; padding: 8px 16px; }
-.menu { display: grid; gap: 18px; justify-items: center; }
-/* Phone held landscape: a smaller title and a top margin keep the top-row buttons (◀ MENU, music) off it. */
-@media (orientation: landscape) and (max-height: 520px) {
-  /* Every menu starts under the top row (◀ MENU, the NOW PLAYING tag). */
-  .center { padding-top: 76px; }
-  .center:has(.menuBack) { padding-top: 60px; }
-  .center:has(.menuBack) .title { font-size: 2.6rem; margin-bottom: 0; }
-  .center .menu { gap: 12px; }
-  /* Results: the run and its buttons on the left, TOP 10 beside them, so GO AGAIN shows without scrolling. */
-  .results { grid-template-columns: auto auto; align-items: start; }
-  .results .resultSide { display: grid; gap: 12px; justify-items: center; }
-  .results .table { font-size: 1.05rem; line-height: 1.1; }
-  .results .score { font-size: 2rem; margin: 0; }
-  /* Initials: SAVE beside the letters rather than under them (off the bottom of the screen). */
-  .initialsPad { grid-template-columns: auto auto; column-gap: 16px; align-items: center; }
-  .initialsPad > :not(button) { grid-column: 1; }
-  .initialsPad > button { grid-column: 2; grid-row: 1 / span 3; }
-  .initialArrow { min-height: 34px; }
-  .initials { font-size: 2.4rem; }
+.console {
+  position: relative; padding: 0 22px 22px; border: 2px solid #9acbff;
+  background: linear-gradient(140deg, rgb(19 42 105 / 96%), rgb(6 14 54 / 94%));
+  border-radius: 6px; box-shadow: 0 0 0 2px #0a143d, 0 7px 0 #091445a8, inset 0 0 20px #2450a066;
 }
-/* The shortest phones (Safari's bars showing): tighter still, so DROP IN is on screen. */
-@media (orientation: landscape) and (max-height: 360px) {
-  .center:has(.menuBack) .title { font-size: 1.9rem; }
-  .center .menu { gap: 8px; }
-  .compact { padding: 10px 16px; }
-  .compact h2 { margin-bottom: 6px; }
+.console button, .drop, .practice, .link, .lesson button {
+  cursor: pointer; color: white; background-color: transparent; border: none; padding: 0;
+  touch-action: manipulation;
 }
-.row { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
-.legend { margin: 0; font-family: var(--font-mono), monospace; font-size: 1.15rem; line-height: 1.35; color: #dfe8ff; }
-/* The title's control help sits over the live, spraying wave: a backing plate keeps it readable. */
-.legendPlate { padding: 6px 12px; border-radius: 8px; background: rgba(6, 18, 58, 0.78); color: #fff; text-shadow: 1px 1px 0 #000; max-width: min(92vw, 980px); }
-/* Phones get the touch version (one short line: the keyboard help ran off a phone held landscape). */
+.modes { display: grid; grid-template-columns: 2fr 3fr; gap: 3px; margin: 0 -22px; }
+.modes button {
+  font-style: italic; font-size: 1.06rem; line-height: 1; letter-spacing: 0.06em; height: 54px;
+  background: linear-gradient(#3856b6, #243789); text-shadow: 1px 2px #0c1951;
+  border-bottom: 2px solid #709ae3;
+}
+.modes button:first-child { border-radius: 4px 0 0; }
+.modes button:last-child { border-radius: 0 4px 0 0; }
+.modes button[aria-pressed='true'] {
+  background: linear-gradient(#437dfc, #1942b9); border-color: #ffe16b; color: #fff;
+  box-shadow: inset 0 -3px #ffe16b;
+}
+.modes button[aria-pressed='true']::before { content: '▶'; font-style: normal; color: #ffe16b; margin-right: 9px; font-size: 0.8em; }
+.brief { padding: 14px 0 16px; font-size: 1.32rem; line-height: 1.1; color: #eef7ff; }
+.briefLine { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
+.briefLine strong { font-weight: 400; color: #80fff7; letter-spacing: 0.09em; }
+.brief p { margin: 5px 0 0; }
+.link { font-family: var(--font-mono), monospace; color: #ffe16b; text-decoration: underline; text-underline-offset: 3px; }
+.console .link { color: #ffe16b; font-size: 1.1rem; min-height: 40px; margin: -6px 0; }
+.medals { display: flex; gap: 10px; justify-content: space-between; margin-top: 5px; }
+.root [data-medal] { display: inline-flex; align-items: center; gap: 0.38em; white-space: nowrap; }
+.root [data-medal]::before {
+  content: ''; width: 0.69em; height: 0.69em; display: block;
+  background: linear-gradient(140deg, #fff -10%, var(--metal) 40%, #101031 160%);
+  border: 1px solid var(--metal); border-radius: 50%; box-shadow: 0 1px 1px #000, inset 0 -2px 0 #0004;
+}
+.root [data-medal='bronze'] { --metal: #ffa569; }
+.root [data-medal='silver'] { --metal: #d2e0fc; }
+.root [data-medal='gold'] { --metal: #ffda41; }
+.settings {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 14px 0; border-block: 1px solid #88bfff55;
+}
+.settings > div { display: flex; align-items: center; gap: 4px; }
+.settings span { font: 1.2rem var(--font-mono), monospace; letter-spacing: 0.06em; color: #bccef5; margin-right: 6px; }
+.settings button, .practice {
+  font-style: italic; background: #081543; color: #bacbf2; padding: 0 15px;
+  font-size: 0.91rem; letter-spacing: 0.055em; height: 42px; border: 1px solid #668dc7; border-radius: 4px;
+}
+.settings button[aria-pressed='true'] { background: #2e4faa; border-color: #acd8ff; color: white; box-shadow: inset 0 -3px #6af3f5; }
+.startActions { display: flex; align-items: center; gap: 14px; padding-top: 18px; }
+.startActions > :last-child { flex: 0 0 36%; }
+.personal { font-size: 1.1rem; text-align: center; color: #9bfbf5; }
+.drop, .console .drop {
+  flex: 2; display: flex; align-items: center; justify-content: center; gap: 16px;
+  height: 52px; font-size: 1.3rem; letter-spacing: 0.13em; font-style: italic;
+  background: linear-gradient(#fff7a2, #ffda40 60%, #ffb934); color: #101947; border: 2px solid #fff4b7;
+  border-radius: 4px; box-shadow: 0 3px #b47114;
+}
+.drop span { font: bold 1.3em/1 system-ui, sans-serif; }
+.startActions .practice { height: 52px; color: #e5f6ff; background: linear-gradient(#2947a6,#142465); border: 1px solid #9ec7ff; }
+@media (hover: hover) {
+  .console button:hover, .link:hover, .drop:hover, .practice:hover, .lesson button:hover { filter: brightness(1.23); text-shadow: 0 0 12px #74ebff; }
+}
+.root .console button:focus-visible, .link:focus-visible, .drop:focus-visible, .practice:focus-visible, .lesson button:focus-visible {
+  outline: 2px solid white; outline-offset: 3px;
+}
+.legendPlate {
+  margin-top: 17px; padding: 9px 12px; border-radius: 5px; background: #071538c7; color: #e9f3ff;
+  font-size: 1.06rem; line-height: 1.15; text-align: center; text-shadow: 1px 1px #050a24;
+}
 .legendTouch { display: none; }
 @media (pointer: coarse) {
   .legendKeys { display: none; }
-  .legendTouch { display: block; }
+  .legendTouch { display: inline; }
+  .settings button { min-height: 44px; }
+}
+.standings { min-width: min(340px, 92vw); }
+.standings .table { margin-bottom: 18px; }
+.menu { display: grid; gap: 18px; justify-items: center; }
+.row { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+.legend { margin: 0; font: 1.15rem/1.35 var(--font-mono), monospace; color: #dfe8ff; }
+@media (orientation: landscape) and (max-height: 610px) {
+  .titleScreen { padding: 62px 20px 14px; background: none; }
+  .titleScreen .startGrid { margin: auto; width: min(510px, 100%); }
+  .wordmark { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); }
+  .location { display: none; }
+  .title { font-size: min(4.9vw, 2.45rem); text-shadow: 2px 3px #0a1a5c; margin: 0; }
+  .titleScreen .menuBack { top: 9px; left: 12px; font-size: 0.84rem; padding: 6px 12px; }
+  .console { padding: 0 16px 12px; }
+  .modes { margin: 0 -16px; }
+  .modes button { font-size: 0.94rem; height: 44px; }
+  .brief { padding: 8px 0; font-size: 1.16rem; }
+  .briefLine { min-height: 24px; }
+  .brief p, .medals { margin-top: 2px; }
+  .settings { padding: 7px 0; }
+  .settings button { height: 44px; }
+  .startActions { padding-top: 10px; }
+  .console .drop, .startActions .practice { height: 44px; }
+  .legendPlate { margin-top: 11px; font-size: 1rem; padding: 5px; }
+}
+@media (orientation: landscape) and (max-height: 345px) {
+  .legendPlate { display: none; }
+  .brief { padding: 5px 0; }
+}
+@media (max-width: 550px) {
+  .settings button { padding-inline: 10px; }
+  .settings span { font-size: 1rem; margin-right: 2px; }
+  .modes button { font-size: 0.83rem; }
+  .medals { gap: 6px; font-size: 1.04rem; }
 }
 .table { width: 100%; border-collapse: collapse; font-family: var(--font-mono), monospace; font-size: 1.3rem; }
 .table td { padding: 2px 10px; }
 .table tr[data-me='true'] { color: #ffe16b; }
-.hudTop { position: fixed; top: 12px; left: 16px; display: grid; gap: 4px; }
-.score { font-family: var(--font-mono), monospace; font-size: 2.6rem; color: #fff; text-shadow: 2px 2px 0 #0a1a5c; }
-.combo { font-family: var(--font-mono), monospace; font-size: 1.7rem; color: #ffe16b; text-shadow: 2px 2px 0 #5a2a00; }
-.ticker { position: fixed; left: 50%; bottom: 22%; transform: translateX(-50%); display: grid; gap: 2px; justify-items: center; }
-.trick { font-style: italic; font-size: 1.4rem; color: #fff; text-shadow: 2px 2px 0 #0a1a5c; animation: pop 1.6s ease-out forwards; }
-.trick[data-neg='true'] { color: #ff6b6b; }
-@keyframes pop { 0% { transform: scale(1.4); opacity: 0; } 12% { transform: scale(1); opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
-.tube { position: fixed; top: 18%; left: 50%; transform: translateX(-50%); font-family: var(--font-mono), monospace; font-size: 2.2rem; color: #9dffea; text-shadow: 2px 2px 0 #003b3b; }
-.fast { position: fixed; top: 27%; left: 50%; transform: translateX(-50%) skewX(-12deg); font-style: italic; font-size: 2rem; letter-spacing: 0.08em; color: #ffe16b; text-shadow: 3px 3px 0 #7a1d00; animation: flash 0.5s steps(2) infinite; }
-@keyframes flash { 50% { color: #ff8a3d; } }
-/* Crystal Pier coming down the line: a quiet cue under the FAST SECTION banner (set up a lane). */
-/* In the tube view it would sit on the lip line: tucked under the TUBE timer instead. */
-.pierAhead { position: fixed; top: 34%; left: 50%; transform: translateX(-50%); font-family: var(--font-mono), monospace; font-size: 1.5rem; letter-spacing: 0.12em; color: #fff; text-shadow: 2px 2px 0 #0a1a5c; opacity: 0.85; }
-.pierAhead[data-tube='true'] { top: 23%; }
-/* Coach: "▲ PUMP! Press ↑" at the top of the screen, above the TUBE / FAST banners: clear of the rider in
-   every shot (the chase frames them in the lower half, the tube view from about a third down). Pops on
-   show and on each pump (the element re-mounts), then peaks once a second after it — the pump rhythm: the
-   beat's peak is at 12 % of its cycle and it starts 0.88 s in, so peaks land 1 s, 2 s, … after the pump. */
+
+/* Gameplay instruments always stay in the margins of the camera. */
+.hudTop, .clock, .notices, .speed {
+  position: fixed; font-family: var(--font-mono), monospace; color: white;
+  text-shadow: 2px 2px 0 #081644; font-variant-numeric: tabular-nums;
+}
+.hudTop { left: max(env(safe-area-inset-left), 18px); top: 16px; display: grid; gap: 6px; justify-items: start; }
+.scoreLine, .combo, .clock, .lesson, .flags > div, .coach, .speed {
+  background: linear-gradient(110deg, #091a50e8, #0a184bc9);
+  border-left: 4px solid #6df6f8; border-radius: 2px; box-shadow: 0 2px 0 #0b1a484d;
+}
+.scoreLine, .clock { min-width: 124px; padding: 4px 14px 5px; }
+.score { font: 2.6rem/1.05 var(--font-mono), monospace; color: #fff; text-shadow: 2px 2px 0 #0a1a5c; }
+.scoreLine .score::before { content: 'SCORE'; color: #9eedff; font-size: 1.03rem; letter-spacing: 0.14em; display: block; }
+.speed {
+  bottom: max(16px, env(safe-area-inset-bottom)); left: 18px; display: grid; gap: 4px;
+  padding: 7px 11px 10px; font-size: 1.3rem;
+}
+.combo { min-width: 145px; padding: 4px 10px 8px; font-size: 1.8rem; line-height: 1; color: #ffe46e; border-color: #ffdb39; }
+.comboTime { margin-top: 4px; background: #6981b0; height: 5px; width: 100%; overflow: hidden; }
+.comboTime i { display: block; width: 100%; height: 100%; background: #ffe16b; transform-origin: left; transition: transform 70ms linear; }
+.comboTime i[data-urgent='true'] { background: #ff7953; }
+.ticker { display: grid; gap: 3px; justify-items: start; }
+.trick {
+  padding: 3px 11px; background: linear-gradient(100deg, #0b1c56e0 75%, transparent); text-transform: uppercase;
+  font-size: 1.39rem; color: #fff; animation: pop 2.2s ease-out forwards;
+}
+.trick[data-bank='true'] { color: #8efff2; }
+.trick[data-neg='true'] { color: #ff9681; }
+@keyframes pop { 0% { transform: translateX(-20px); opacity: 0; } 10% { transform: none; opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; } }
+.clock { top: 16px; right: max(env(safe-area-inset-right), 18px); border-color: #ffdb39; }
+.clock > div { display: flex; align-items: baseline; gap: 12px; }
+.clock strong { font-size: 2.1rem; font-weight: normal; color: #ffe16b; }
+.clock[data-urgent='true'] strong { color: #ff977b; }
+.clock span { font-size: 1.4rem; }
+.clock .target { font-size: 1.1rem; color: #a4ecff; gap: 0; }
+.clock .target span { white-space: pre; font-size: inherit; }
+.notices { top: 16px; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 6px; }
+.flags { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.flags:empty { display: none; }
+.flags > div { padding: 4px 11px; font-size: 1.6rem; letter-spacing: 0.03em; white-space: nowrap; }
+.flags .tube { color: #8dfce6; }
+.flags .fast, .flags .pierAhead { border-color: #ffda40; color: #ffe16b; }
 .coach {
-  position: fixed; top: 7%; left: 50%; transform: translateX(-50%); white-space: nowrap;
-  display: flex; align-items: baseline; gap: 0.5em;
-  font-style: italic; font-size: clamp(1.6rem, 4.4vw, 2.8rem); letter-spacing: 0.06em;
-  color: #fff; text-shadow: 3px 3px 0 #0a1a5c, 0 0 18px rgba(79, 182, 255, 0.8);
-  animation: coachPop 0.35s ease-out, coachBeat 1s ease-in-out 0.88s infinite;
+  display: flex; gap: 0.45em; align-items: baseline; white-space: nowrap; padding: 6px 12px;
+  border-color: #ffe16b; font-size: clamp(1.4rem, 2.2vw, 2.1rem); animation: coachBeat 1s ease-in-out infinite;
 }
 .coach[data-paused='true'] { animation-play-state: paused; }
-.coachCall { color: #ffe16b; text-shadow: 3px 3px 0 #7a1d00, 0 0 18px rgba(255, 225, 107, 0.6); }
-.coachKeys { font-family: var(--font-mono), monospace; font-style: normal; font-size: 0.8em; }
-.coachTouch { display: none; font-family: var(--font-mono), monospace; font-style: normal; font-size: 0.8em; }
+.coachCall { font: italic 0.72em/1 var(--font-display), system-ui, sans-serif; color: #ffe16b; }
+.coachTouch { display: none; }
+@keyframes coachBeat { 0%, 100% { transform: scale(1.07); } 25%, 82% { transform: scale(1); } }
+.lesson {
+  display: flex; align-items: center; gap: 24px; padding: 9px 14px; border-color: #ffe16b;
+  background: linear-gradient(110deg, #10215cf7, #030e36e6);
+}
+.lesson > div { display: grid; grid-template-columns: auto auto; align-items: center; gap: 10px 16px; white-space: nowrap; }
+.lesson strong { font: italic 1.1rem/1.1 var(--font-display), system-ui, sans-serif; color: #ffe16b; letter-spacing: 0.04em; }
+.lesson span { font-size: 1.2rem; }
+.lesson[data-stage='release'] strong, .lesson[data-stage='flow'] strong { color: #8affad; }
+.lesson button { pointer-events: auto; font: 1.1rem var(--font-mono), monospace; color: #e0eaff; min-height: 44px; padding: 0 8px; border-left: 1px solid #859dd2; }
+.aim { position: relative; grid-column: 1 / -1; background: #3e5388; height: 8px; margin-bottom: 3px; }
+.aim i, .aim b { position: absolute; display: block; height: 100%; }
+.aim b { background: #4fdd91; }
+.aim i { width: 4px; height: 18px; top: -5px; margin-left: -2px; z-index: 1; background: white; box-shadow: 0 0 0 1px #10215c; }
+@media (pointer: coarse), (max-width: 800px), (max-height: 450px) {
+  .hudTop { left: max(env(safe-area-inset-left), 12px); top: 10px; gap: 3px; }
+  .scoreLine { display: flex; align-items: baseline; gap: 10px; padding: 3px 9px; min-width: 0; }
+  .scoreLine .score { font-size: 1.85rem; }
+  .scoreLine .score::before { display: none; }
+  .speed { display: block; position: static; padding: 0; background: transparent; border: none; box-shadow: none; font-size: 1.1rem; color: #a4ecff; }
+  .speed > :not(span) { display: none; }
+  .combo { font-size: 1.3rem; padding: 3px 8px 5px; min-width: 108px; }
+  .comboTime { height: 3px; margin-top: 2px; }
+  .trick { font-size: 1.12rem; padding: 1px 9px; }
+  .trick:nth-child(n+3) { display: none; }
+  .clock { left: 50%; transform: translateX(-50%); top: 9px; right: auto; padding: 3px 10px; }
+  .clock strong { font-size: 1.6rem; line-height: 1; }
+  .clock span { font-size: 1.2rem; }
+  .clock .target { font-size: 1rem; }
+  .notices { top: 9px; gap: 4px; }
+  .layer[data-course='pier'] .notices { top: 61px; }
+  .flags > div, .coach { padding: 2px 8px; font-size: 1.22rem; }
+  .lesson { padding: 7px 8px 7px 12px; gap: 12px; }
+  .lesson > div { gap: 9px; }
+  .lesson strong { font-size: 0.93rem; }
+  .lesson span { font-size: 1.08rem; }
+  .lesson button { padding: 0 4px 0 9px; }
+}
 @media (pointer: coarse) {
   .coachKeys { display: none; }
   .coachTouch { display: inline; }
-  /* Phones: the coach just under the centred pause button; the TUBE timer up in the top row, left of it. */
-  .coach { top: 68px; font-size: clamp(1.1rem, 3.4vw, 1.6rem); }
-  .tube { top: 22px; left: auto; right: calc(50% + 24px + 12px); transform: none; font-size: 1.4rem; }
-  .pierAhead { font-size: 1.1rem; }
-  /* The d-pad sits bottom left: the speed goes under the score. */
-  .speed { top: 58px; bottom: auto; font-size: 1.1rem; }
-  /* Just the number: the bar would run into the pad on a short screen. */
-  .speed > :not(span) { display: none; }
 }
-@keyframes coachPop { 0% { transform: translateX(-50%) scale(1.6); opacity: 0.2; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
-@keyframes coachBeat { 0%, 100% { transform: translateX(-50%) scale(1); } 12% { transform: translateX(-50%) scale(1.12); } 42% { transform: translateX(-50%) scale(1); } }
-.speed { position: fixed; bottom: 14px; left: 16px; display: grid; gap: 4px; font-family: var(--font-mono), monospace; font-size: 1.3rem; color: #fff; }
+@media (max-width: 720px) {
+  .notices, .clock { left: 46%; }
+  .lesson > div { display: flex; flex-direction: column; align-items: start; gap: 3px; min-width: 120px; }
+  .lesson .aim { width: 100%; margin-top: 4px; height: 5px; }
+  .lesson .aim i { height: 12px; top: -3px; }
+  .lesson span { font-size: 1rem; max-width: 128px; white-space: normal; }
+  .flags > div { font-size: 1rem; }
+  .trick { font-size: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach { animation: none; }
+  .trick { animation-name: fade; }
+  @keyframes fade { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
+}
 .underwater { position: fixed; inset: 0; background: radial-gradient(ellipse at center, rgba(20, 80, 160, 0.35), rgba(0, 20, 60, 0.85)); animation: sink 1.6s ease-in forwards; pointer-events: none; }
 @keyframes sink { from { opacity: 0.2; } to { opacity: 1; } }
 .initials { display: flex; gap: 10px; justify-content: center; font-family: var(--font-mono), monospace; font-size: 3rem; }
@@ -121,18 +270,74 @@
 .top10 { order: 1; }
 .keysOnly { display: block; }
 @media (pointer: coarse) { .keysOnly { display: none; } }
+
+/* End of ride, pause and instant replay */
+.resultsScreen, .center:has(.pausePanel) { background: rgb(3 10 39 / 36%); padding: 74px 20px; }
+.resultInfo { max-width: min(620px, 90vw); }
+.resultInfo .score { margin: 6px 0; font-size: 3.25rem; }
+.resultInfo h2 { color: #ffe16b; margin-bottom: 6px; }
+.hint { color: #9efbfb; margin: 8px 0 0; font-size: 1.3rem; }
+.saveActions { display: flex; gap: 22px; }
+.saveActions .link { font-size: 1.25rem; }
+.podium { display: flex; gap: 14px; align-items: center; }
+.podium strong { text-shadow: 2px 2px 0 #050919; letter-spacing: 0.1em; font-style: italic; }
+.podium span { font: 1.12rem var(--font-mono), monospace; color: #80fff7; }
+.resultButtons button { min-height: 44px; }
+.pausePanel { max-width: 620px; }
+.tips { font-size: 1.3rem; display: grid; gap: 6px; margin-bottom: 20px; }
+.tips b { font-weight: normal; color: #ffe16b; }
+.replay {
+  position: fixed; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between;
+  border-block: min(4vh, 32px) solid #04081e; padding: 12px 22px;
+}
+.film { display: flex; align-items: center; align-self: start; gap: 14px; background: #0b1642e0; padding: 8px 12px; }
+.film strong { font-size: 1rem; letter-spacing: 0.13em; font-style: italic; color: #fff; }
+.film strong::before { content: '●'; color: #ff7862; margin-right: 9px; }
+.film span { font: 1.36rem var(--font-mono), monospace; }
+.replay .row { align-self: flex-start; pointer-events: auto; }
+.replay button { height: 44px; min-width: 120px; font-size: 0.95rem; }
+@media (orientation: landscape) and (max-height: 610px) {
+  .resultsScreen, .center:has(.pausePanel) { padding: 65px 16px 14px; }
+  .resultsScreen .menu { gap: 12px; }
+  .results { grid-template-columns: auto auto; align-items: start; }
+  .results .resultSide { display: grid; gap: 12px; justify-items: center; }
+  .results .table { font-size: 1.05rem; line-height: 1.1; }
+  .resultInfo .score { font-size: 2rem; margin: 3px 0; }
+  .compact, .pausePanel { padding: 12px 14px; }
+  .compact h2, .pausePanel h2 { margin-bottom: 6px; font-size: 1rem; }
+  .initialsPad { grid-template-columns: auto auto; column-gap: 16px; align-items: center; }
+  .initialsPad > .saveActions { grid-column: 2; grid-row: 1 / span 3; flex-direction: column; gap: 10px; }
+  .initialArrow { min-height: 40px; }
+  .initials { font-size: 2.4rem; }
+  .legend, .tips, .hint { font-size: 1.05rem; }
+  .tips { margin-bottom: 12px; }
+  .resultButtons, .pausePanel .row { gap: 8px; }
+  .resultButtons button, .pausePanel button { font-size: 0.85rem; padding: 6px 11px; }
+}
+@media (orientation: landscape) and (max-width: 690px) {
+  .results { grid-template-columns: auto; }
+  .resultButtons button, .pausePanel button { font-size: 0.74rem; }
+  .results .resultSide { display: contents; }
+  .results .resultInfo { order: 1; }
+  .results .resultButtons { order: 0; }
+  .results .top10 { order: 2; }
+  .initialsPad { column-gap: 10px; }
+}
 .touch { position: fixed; inset: 0; pointer-events: none; display: none; }
 @media (pointer: coarse) { .touch { display: block; } }
-.pad { position: fixed; left: 18px; bottom: 18px; display: grid; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(3, 64px); pointer-events: auto; }
+.touch { --key: clamp(46px, 15vh, 66px); }
+.pad, .actionsPad { position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); display: grid; pointer-events: none; }
+.pad { left: max(14px, env(safe-area-inset-left)); grid-template-columns: repeat(3, var(--key)); grid-template-rows: repeat(3, var(--key)); }
 .btn {
-  border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.8); background: rgba(8, 12, 40, 0.45);
+  pointer-events: auto; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.8); background: rgba(8, 12, 40, 0.45);
   color: #fff; font-size: 0.9rem; touch-action: none; user-select: none; -webkit-user-select: none;
 }
 .btn[data-held='true'] { background: rgba(255, 225, 107, 0.6); }
-.actionsPad { position: fixed; right: 18px; bottom: 18px; display: grid; grid-template-columns: repeat(2, 64px); grid-template-rows: repeat(3, 64px); gap: 8px; pointer-events: auto; }
+.actionsPad { right: max(14px, env(safe-area-inset-right)); grid-template-columns: repeat(2, max(56px, var(--key))); grid-template-rows: repeat(2, var(--key)); gap: 7px; }
+.actionsPad .btn:only-child { grid-area: 1 / 1 / 3 / 3 !important; place-self: end; width: calc(1.44 * var(--key)); height: calc(1.44 * var(--key)); border-color: #fff7b7; font-size: 0.93rem; }
 /* Grab / OLLIE labels fit inside the round button (METHOD is the widest). */
 .actionsPad .btn { padding: 0; font-size: 0.72rem; letter-spacing: 0; white-space: nowrap; }
-.pauseBtn { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); width: 48px; height: 48px; pointer-events: auto; }
+.pauseBtn { position: fixed; top: 10px; right: calc(max(12px, env(safe-area-inset-right)) + 116px); width: 46px; height: 46px; pointer-events: auto; }
 .debug {
   position: fixed; top: 70px; right: 10px; width: 300px; max-height: calc(100vh - 90px); overflow: auto;
   padding: 10px; background: rgba(5, 8, 25, 0.88); color: #cfe; font: 12px/1.3 ui-monospace, monospace; pointer-events: auto; z-index: 60;

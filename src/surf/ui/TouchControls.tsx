@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ActionState } from '@/shared/input/ActionState';
 import type { SurfAction } from '../physics/input';
 import styles from './surf.module.css';
@@ -27,6 +27,14 @@ function TouchButton({ btn, actions, onCancel }: { btn: Btn; actions: Pick<Actio
   // Pointers currently down on this button; each is its own ActionState source so
   // the action stays held until the last finger lifts.
   const down = useRef(new Set<number>());
+  useEffect(() => {
+    const heldPointers = down.current;
+    return () => {
+      // A grab can disappear on landing before the player lifts their thumb.
+      for (const id of heldPointers) actions.release(btn.action, `touch:${btn.action}:${id}`);
+      heldPointers.clear();
+    };
+  }, [actions, btn.action]);
   const sourceOf = (id: number) => `touch:${btn.action}:${id}`;
   /** `cancelled`: the OS took the pointer (a gesture, a notification), the player didn't lift it. */
   const up = (e: React.PointerEvent | React.SyntheticEvent<HTMLElement, Event>, cancelled = false) => {
@@ -67,7 +75,7 @@ function TouchButton({ btn, actions, onCancel }: { btn: Btn; actions: Pick<Actio
  * `onCancel`: a held button's pointer was taken by the OS (pointercancel / lost capture), not lifted —
  * the game drops a loading ollie instead of popping it.
  */
-export function TouchControls({ actions, onPause, onCancel }: { actions: Pick<ActionState<SurfAction>, 'press' | 'release'>; onPause: () => void; onCancel?: (action: SurfAction) => void }) {
+export function TouchControls({ actions, airborne = false, onPause, onCancel }: { actions: Pick<ActionState<SurfAction>, 'press' | 'release'>; airborne?: boolean; onPause: () => void; onCancel?: (action: SurfAction) => void }) {
   return (
     <div className={styles.touch} data-testid="touch-controls">
       <div className={styles.pad}>
@@ -76,7 +84,7 @@ export function TouchControls({ actions, onPause, onCancel }: { actions: Pick<Ac
         ))}
       </div>
       <div className={styles.actionsPad}>
-        {ACTIONS.map((b) => (
+        {ACTIONS.filter((b) => airborne ? b.action !== 'ollie' : b.action === 'ollie').map((b) => (
           <TouchButton key={b.action} btn={b} actions={actions} onCancel={onCancel} />
         ))}
       </div>

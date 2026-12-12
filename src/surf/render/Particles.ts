@@ -18,11 +18,11 @@ import { SURF_CONFIG } from '../config';
 import { smoothstep } from '../math/scalar';
 import { ParticlePool, RateAccumulator } from './ParticlePool';
 
-const ATTRIBUTES = ['position', 'aAlpha', 'aSize', 'aShade'] as const;
+const ATTRIBUTES = ['position', 'aAlpha', 'aSize', 'aShade', 'aVelocity'] as const;
 /** View depth (m) over which particles fade in: invisible nearer than 0.8 m, full from 2.5 m. */
 export const NEAR_FADE = [0.8, 2.5] as const;
 /** Largest point size, as a fraction of the internal render height. */
-export const MAX_POINT_FRACTION = 0.06;
+export const MAX_POINT_FRACTION = 0.031;
 /** View depth (m) over which drops grow from nothing to full size (they shrink away toward the lens). */
 export const NEAR_SHRINK = [0.8, 3.5] as const;
 /**
@@ -41,12 +41,14 @@ const VERT = /* glsl */ `
 attribute float aAlpha;
 attribute float aSize;
 attribute float aShade;
+attribute vec3 aVelocity;
 uniform float uScale;
 uniform float uMaxSize;
 uniform vec2 uNearFade;
 uniform vec2 uNearShrink;
 varying float vAlpha;
 varying float vShade;
+varying vec2 vStreak;
 ${ShaderChunk.fog_pars_vertex}
 void main() {
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
@@ -61,6 +63,8 @@ void main() {
   float nearShrink = smoothstep(uNearShrink.x, uNearShrink.y, -mvPosition.z);
   vAlpha = smoothstep(0.0, ${DROP_FADE_ALPHA.toFixed(2)}, aAlpha) * smoothstep(0.0, 0.4, nearFade);
   vShade = aShade;
+  vec3 viewSpeed = mat3(modelViewMatrix) * aVelocity;
+  vStreak = (viewSpeed.xy + viewSpeed.z * mvPosition.xy / max(0.1, -mvPosition.z)) * vec2(1.0, -1.0);
   gl_Position = projectionMatrix * mvPosition;
   gl_PointSize = vAlpha > 0.0 ? clamp(aSize * (${DROP_MIN_SIZE.toFixed(2)} + ${(1 - DROP_MIN_SIZE).toFixed(2)} * aAlpha) * nearShrink * uScale / -mvPosition.z, 1.0, uMaxSize) : 0.0;
   ${ShaderChunk.fog_vertex}
@@ -70,11 +74,20 @@ void main() {
 const FRAG = /* glsl */ `
 varying float vAlpha;
 varying float vShade;
+varying vec2 vStreak;
 ${ShaderChunk.fog_pars_fragment}
 void main() {
-  vec2 d = gl_PointCoord - 0.5;
-  if (dot(d, d) > 0.25 || vAlpha <= 0.0) discard;
-  gl_FragColor = vec4(min(vec3(1.0), vec3(0.86, 0.97, 1.0) * vShade + 0.12), vAlpha * 0.95);
+  if (vAlpha <= 0.0) discard;
+  vec2 d = gl_PointCoord * 2.0 - 1.0;
+  float speed = length(vStreak);
+  vec2 axis = speed > 0.01 ? vStreak / speed : vec2(0.0, 1.0);
+  float along = dot(d, axis);
+  float across = dot(d, vec2(-axis.y, axis.x));
+  // A bright leading drop tapering into fine mist. Slow droplets hang wider.
+  float width = mix(0.64, 0.19, smoothstep(0.0, 6.0, speed)) * (0.83 + 0.28 * along);
+  float falloff = length(vec2(along, across / width));
+  float mist = 1.0 - smoothstep(0.16, 1.0, falloff);
+  gl_FragColor = vec4(vec3(0.82, 0.96, 1.0) * vShade + 0.14 * mist, vAlpha * mist * 0.92);
   ${ShaderChunk.fog_fragment}
 }
 `;
@@ -160,6 +173,7 @@ export class Particles {
     geo.setAttribute('aAlpha', new BufferAttribute(this.pool.alpha, 1));
     geo.setAttribute('aSize', new BufferAttribute(this.pool.size, 1));
     geo.setAttribute('aShade', new BufferAttribute(this.pool.shade, 1));
+    geo.setAttribute('aVelocity', new BufferAttribute(this.pool.vel, 3));
     const material = new ShaderMaterial({
       uniforms: UniformsUtils.merge([UniformsLib.fog, {
           uScale: { value: 400 },
@@ -182,7 +196,7 @@ export class Particles {
         if (e.duration > 1) this.spit();
       }),
       bus.on('wipeout', () => this.splash(this.surfer.p, 150)),
-      bus.on('landed', () => this.splash(this.surfer.p, 40)),
+      bus.on('landed', (e) => this.splash(this.surfer.p, e.clean ? 74 : 40)),
       bus.on('snap', () => this.roosterBurst(BOARD_SPRAY.snapBurst)),
       bus.on('roundhouse', () => this.roosterBurst(BOARD_SPRAY.snapBurst)),
     );
@@ -213,7 +227,7 @@ export class Particles {
     if (at) this.bubbleAt.copy(at);
   }
 
-  update(dt: number, playing: boolean): void {
+  update(dt: number, playing: boolean, peelSpeed = this.wave.params.peelSpeed): void {
     const w = this.wave;
     const D = w.params.tubeDepth;
     const thin = this.attract ? ATTRACT_PARTICLES.thin : 1;
@@ -287,12 +301,14 @@ export class Particles {
     const s = this.surfer;
     if (playing && s.mode === 'riding') {
       this.cutbackCheck();
-      const speed = s.v.length();
+      // Spray responds to board speed through the water. In the scrolling frame
+      // a fast rider holding their line can have almost zero local velocity.
+      const speed = Math.hypot(s.v.x + peelSpeed, s.v.y, s.v.z);
       const turn = speed * Math.abs(s.turnRate);
       const fan = BOARD_SPRAY.fan * turn * (0.4 + 0.6 * Math.abs(s.carve)) * this.faceHeight() * this.lensFactor();
       const rate = BOARD_SPRAY.cruise * speed + (s.stalling ? BOARD_SPRAY.stall : 0) + fan;
       for (let n = this.sprayRate.take(rate, dt); n > 0; n--) {
-        if (this.random() * rate < fan) this.rooster(turn / HARD_TURN, s.turnRate);
+        if (this.random() * rate < fan) this.rooster(turn / HARD_TURN, s.turnRate, speed);
         else this.wake(speed);
       }
     } else this.lineSign = 0;
@@ -335,15 +351,18 @@ export class Particles {
   /** The steady wake off the rails. */
   private wake(speed: number): void {
     const s = this.surfer;
+    const side = this.random() < 0.5 ? -1 : 1;
+    const out = this.out.crossVectors(s.normal, s.heading).multiplyScalar(side);
+    const tail = this.rnd(0.38, 0.88);
     this.pool.spawn({
-      x: s.p.x + s.normal.x * 0.05,
-      y: s.p.y + s.normal.y * 0.05,
-      z: s.p.z + s.normal.z * 0.05,
-      vx: -s.heading.x * speed * 0.25 + s.normal.x * this.rnd(1.5, 3.5) + this.rnd(-0.5, 0.5),
-      vy: -s.heading.y * speed * 0.25 + s.normal.y * this.rnd(1.5, 3.5),
-      vz: -s.heading.z * speed * 0.25 + s.normal.z * this.rnd(1.5, 3.5) + this.rnd(-0.5, 0.5),
-      life: this.rnd(0.35, 0.6),
-      size: 0.12,
+      x: s.p.x - s.heading.x * tail + out.x * 0.18,
+      y: s.p.y - s.heading.y * tail + out.y * 0.18 + 0.04,
+      z: s.p.z - s.heading.z * tail + out.z * 0.18,
+      vx: -s.heading.x * speed * 0.59 + out.x * 1.6,
+      vy: -s.heading.y * speed * 0.59 + out.y * 1.6 + this.rnd(0.8, 2),
+      vz: -s.heading.z * speed * 0.59 + out.z * 1.6 + s.normal.z,
+      life: this.rnd(0.2, 0.46),
+      size: this.rnd(0.07, 0.14),
       gravity: -9.81,
       drag: 0.8,
       shade: 1,
@@ -354,7 +373,7 @@ export class Particles {
    * One drop of the rooster tail: thrown off the rail on the outside of the turn, up and back from
    * the tail, higher and wider the harder the turn (`power` 1 = a full-blooded carve).
    */
-  private rooster(power: number, turnRate: number): void {
+  private rooster(power: number, turnRate: number, speed = this.surfer.v.length()): void {
     const s = this.surfer;
     const k = Math.min(1.4, Math.max(0.15, power));
     const side = turnRate > 0 ? -1 : turnRate < 0 ? 1 : this.random() < 0.5 ? -1 : 1;
@@ -362,7 +381,6 @@ export class Particles {
     const out = this.out.crossVectors(s.normal, s.heading).multiplyScalar(side);
     const up = this.lift.copy(s.normal).multiplyScalar(0.6);
     up.y += 0.4;
-    const speed = s.v.length();
     const tail = this.rnd(0.4, 0.9);
     const throwOut = this.rnd(1.5, 3.5) * (0.6 + 0.7 * k);
     const rise = this.rnd(2.5, 4.5) * (0.6 + 0.8 * k);

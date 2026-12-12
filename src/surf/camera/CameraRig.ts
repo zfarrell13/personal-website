@@ -1,10 +1,10 @@
 import { Vector3, type PerspectiveCamera } from 'three';
 import { SURF_CONFIG, type Side, type SurfConfig } from '../config';
 import { springStepVec3 } from '../math/spring';
-import { DEG, wrapAngle } from '../math/scalar';
+import { DEG, smoothstep, wrapAngle } from '../math/scalar';
 import type { SurferState } from '../physics/Surfer';
-import { faceCurl, faceSteepness, layBackAxis, layBackTarget, layBackWeight } from '../character/lean';
-import { pierCeiling } from '../pier/track';
+import { faceCurl, faceSteepness, layBackAxis, layBackTarget, layBackWeight, railBank } from '../character/lean';
+import { PIER_LANES, pierCeiling } from '../pier/track';
 import { impactDistance } from '../wave/impact';
 import { frameToView } from '../wave/mirror';
 
@@ -14,7 +14,7 @@ import { frameToView } from '../wave/mirror';
  */
 export const CAMERA_OFFSETS = {
   /** Chase camera floor above the crest height under the camera and under the rider (m). */
-  crestClearance: 1.2,
+  crestClearance: 0.55,
   /**
    * Tube: inside the barrel behind the rider, `lift` m off the face along the rider's normal and `out` m
    * further toward shore (into the middle of the tube, clear of the crest leaning over the face), looking
@@ -45,7 +45,7 @@ export type CameraShot = 'chase' | 'tube' | 'underwater' | 'title';
  * The title / attract shot (the /surf title screen and the dimmed stage behind every site page): the
  * chase pulled back and up and pitched up to `pitch` below level, so the wave and its lip still fill the
  * lower frame while the beach side (houses, the Oceanic and pier, the water tower) shows above the
- * horizon. The chase's own pitch (≈ 32°) leaves the horizon just above the top edge.
+ * horizon. The title shot stays independent of the riding camera.
  */
 export const TITLE_SHOT = {
   /** Behind the rider along their travel (m) … */
@@ -195,9 +195,6 @@ const CHASE_FRAMING = [
 ] as const;
 /** The lip lean's axis (scratch for riderUp). */
 const LAY_AXIS = new Vector3();
-/** Lean of the drawn body: as Character.ts, bank = clamp(turnRate · |v| · BANK_GAIN, ±BANK_MAX). */
-const BANK_GAIN = 0.04;
-const BANK_MAX = 0.6;
 
 /**
  * The drawn rider's up direction (frame coordinates): the surface normal leaned into the turn about the
@@ -205,7 +202,8 @@ const BANK_MAX = 0.6;
  * and leans the body (from the face, the turn rate and speed only, not the pose).
  */
 export function riderUp(s: Pick<SurferState, 'normal' | 'heading' | 'turnRate' | 'v' | 'stanceFlipped'>, out: Vector3, fwd = new Vector3(), curl = 1): Vector3 {
-  const bank = Math.max(-BANK_MAX, Math.min(BANK_MAX, s.turnRate * s.v.length() * BANK_GAIN)) * (s.stanceFlipped ? 1 : -1);
+  const speed = Math.hypot(s.v.x + SURF_CONFIG.wave.peelSpeed, s.v.y, s.v.z);
+  const bank = railBank(s.turnRate, speed, s.stanceFlipped);
   fwd.copy(s.heading).multiplyScalar(s.stanceFlipped ? -1 : 1).normalize();
   out.copy(s.normal).applyAxisAngle(fwd, bank);
   // The lip lean (character/lean.ts), on top of the bank: the body laid back out to its target past the
@@ -218,9 +216,8 @@ export function riderUp(s: Pick<SurferState, 'normal' | 'heading' | 'turnRate' |
 
 /**
  * Where the camera wants to be (VIEW coordinates, i.e. already mirrored) for a shot.
- * Chase: a close bird's-eye view from behind — `chaseBack` m behind the rider along their travel,
- * `chaseHeight` m above them (floored above the local crest so it never clips the lip), looking down
- * at the point `chaseAhead` m ahead of them along their travel.
+ * Chase: low on the shore side while riding down the line. In a cutback, swing up behind
+ * the travel direction so the rider can see the water on the other side of the turn.
  * Only a TRICK air (launchKind set) pulls back; silent floater mount/dismount/drop airs do not.
  * Tube: behind the rider inside the barrel, looking along their line; it never goes behind
  * `cfg.tubeMinX` (frame x): the barrel is closed there.
@@ -256,11 +253,18 @@ export function cameraGoal(s: Subject, side: Side, shot: CameraShot, wave: Crest
     const dx = Math.cos(yaw);
     const dz = Math.sin(yaw);
     const air = s.mode === 'airborne' && s.launchKind !== null;
-    const back = cfg.chaseBack * (air ? O.airScale : 1);
-    const up = cfg.chaseHeight * (air ? O.airScale : 1) + (air ? O.airLift : 0);
-    out.pos.set(s.p.x - dx * back, s.p.y + up, s.p.z - dz * back);
+    // Keep the horizon steady across small S-turns. A committed turn hands the yaw
+    // back to the rider. Lift clear of the lip as we swing over it.
+    const open = smoothstep(0.32, 0.9, dx);
+    // Just outside the barrel the pitched lip can hide the deck from a
+    // straight chase. Look around its seaward edge from a more side-on angle.
+    const mouth = open * smoothstep(-1, 3, s.p.x) * (1 - smoothstep(3.5, 5.8, s.p.x));
+    const back = (cfg.chaseBack - 0.85 * (1 - open) - 1.65 * mouth) * (air ? O.airScale : 1);
+    const up = cfg.chaseHeight * (air ? O.airScale : 1) + (air ? O.airLift : 0) + 1.7 * (1 - open);
+    const lateral = dz * (1 - 0.76 * open);
+    out.pos.set(s.p.x - dx * back, s.p.y + up, s.p.z - lateral * back + cfg.chaseShore * open + 2.16 * mouth);
     if (wave) out.pos.y = Math.max(out.pos.y, wave.crestY(out.pos.x) + O.crestClearance, wave.crestY(s.p.x) + O.crestClearance);
-    out.look.set(s.p.x + dx * cfg.chaseAhead, s.p.y, s.p.z + dz * cfg.chaseAhead);
+    out.look.set(s.p.x + dx * cfg.chaseAhead, s.p.y + 0.35 * open, s.p.z + lateral * cfg.chaseAhead - 0.35 * open);
   }
   frameToView(out.pos, side, out.pos);
   frameToView(out.look, side, out.look);
@@ -505,6 +509,14 @@ export class CameraRig {
     const x = side === 'right' ? -this.pos.x : this.pos.x;
     const ceiling = pierCeiling(x - this.pierX);
     if (this.pos.y > ceiling) this.pos.y = ceiling;
+    // A shoulder camera could pass straight through the next row of pilings.
+    // Ease into the rider's lane before reaching the deck, then ease back out.
+    const cross = 1 - smoothstep(3.5, 13, Math.abs(x - this.pierX));
+    if (cross > 0) {
+      const face = 1 - smoothstep(PIER_LANES.face[1], PIER_LANES.trough[0], this.viewP.z);
+      const safe = face * 2.6 + (1 - face) * 6.25;
+      this.pos.z += (safe - this.pos.z) * cross;
+    }
   }
 
   /** Is the rider's chest under the lip (frame coordinates)? */
