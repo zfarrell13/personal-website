@@ -44,36 +44,6 @@ test.describe('surf game', () => {
     expect(errors()).toEqual([]);
   });
 
-  test('a complete Crystal Pier Run gives a skippable replay, then a persistent PB ghost and instant retry', async ({ page }) => {
-    const errors = trackConsoleErrors(page);
-    await page.goto('/surf?debug');
-    await page.getByRole('button', { name: 'CRYSTAL PIER RUN' }).click();
-    await page.evaluate(() => { window.__surfBot = { pumpEvery: 1 }; });
-    await page.getByRole('button', { name: 'DROP IN' }).click();
-    await expect(page.getByTestId('pier-clock')).toBeVisible();
-    // The menu responds synchronously. The read-only game snapshot follows on the next render.
-    await page.waitForFunction(() => window.__surf?.phase === 'playing' && window.__surf.course === 'pier');
-    const seed = await page.evaluate(() => window.__surf!.seed);
-    await expect(page.getByTestId('pier-replay')).toBeVisible({ timeout: 65_000 });
-    await page.getByRole('button', { name: 'SKIP REPLAY' }).click();
-    await expect(page.getByText('SHOT THE PIER', { exact: true })).toBeVisible();
-    await expect(page.getByText('PERSONAL BEST!')).toBeVisible();
-    const score = await page.getByTestId('final-score').innerText();
-    await page.getByRole('button', { name: 'REPLAY', exact: true }).click();
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('final-score')).toHaveText(score);
-    await page.keyboard.press('Enter');
-    await page.waitForFunction(() => window.__surf?.phase === 'playing' && window.__surf.ghost);
-    expect(await page.evaluate(() => window.__surf!.seed)).toBe(seed);
-    await page.reload();
-    await page.getByRole('button', { name: 'CRYSTAL PIER RUN' }).click();
-    await page.getByRole('button', { name: 'GHOST ON' }).click();
-    await page.getByRole('button', { name: 'DROP IN' }).click();
-    await page.waitForFunction(() => window.__surf?.phase === 'playing');
-    expect(await page.evaluate(() => window.__surf!.ghost)).toBe(false);
-    expect(errors()).toEqual([]);
-  });
-
   test('title and share card name the page from the content file', async ({ page }) => {
     await page.goto('/surf');
     await expect(page).toHaveTitle('Free Surf — Zach Farrell');

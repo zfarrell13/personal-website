@@ -5,6 +5,7 @@ import { EventBus, type SurfEvent } from '../physics/events';
 import { Surfer } from '../physics/Surfer';
 import { WaveShape } from '../wave/WaveShape';
 import { Character, faceHeight } from './Character';
+import { BOARD, boardHalfWidth } from './board';
 import { PoseLayer, poseWeights, turnPhase } from './PoseLayer';
 import { POSE_NAMES, type PoseName } from './poses';
 import { boneWorld, TEST_RIGS } from './testRigs';
@@ -80,22 +81,29 @@ describe.each(TEST_RIGS)('maneuver posture on the %s rig', (_name, make) => {
     expect(measure(layer, 'bottomTurnHeel').heelHand).toBeLessThan(stance.heelHand - 0.2);
   });
 
-  it('keeps both feet planted on the deck in every maneuver pose', async () => {
+  it.each(['left', 'right'] as const)('keeps both ankles inside the rails and toes flat on a %s, including a stall', async (side) => {
     const ch = new Character(await make(), SURFER_LOOK);
-    const foot = new Vector3();
-    const deckY = (bone: 'LeftFoot' | 'RightFoot') => {
-      ch.root.updateMatrixWorld(true);
-      return ch.root.worldToLocal(ch.rig.bones[bone].getWorldPosition(foot)).y;
-    };
-    for (const name of ['stance', 'bottomTurnToe', 'bottomTurnHeel', 'topTurnToe', 'topTurnHeel'] as const) {
+    ch.setSide(side);
+    ch.root.rotation.set(0.3, 0.4, -0.9);
+    ch.root.position.set(4, 2, -12);
+    for (const name of POSE_NAMES) {
+      if (name === 'wipeout') continue;
       ch.pose.snap({ [name]: 1 });
       ch.plantFeet();
-      const l = deckY('LeftFoot');
-      const r = deckY('RightFoot');
-      expect(Math.min(l, r), name).toBeGreaterThan(0.05);
-      expect(Math.min(l, r), name).toBeLessThan(0.25);
-      expect(Math.abs(l - r), name).toBeLessThan(0.06);
+      ch.root.updateMatrixWorld(true);
+      for (const leg of ['Left', 'Right'] as const) {
+        const foot = ch.rig.bones[`${leg}Foot`];
+        const toe = ch.rig.mesh.skeleton.bones.find((b) => b.name.startsWith(leg + 'Toe'))!;
+        const ankle = ch.root.worldToLocal(foot.getWorldPosition(new Vector3()));
+        const tip = ch.root.worldToLocal(toe.getWorldPosition(new Vector3()));
+        expect(ankle.y, name).toBeCloseTo(BOARD.thickness + 0.06, 3);
+        expect(Math.abs(tip.y - BOARD.thickness), name).toBeLessThan(0.015);
+        for (const joint of [ankle, tip]) {
+          expect(Math.abs(joint.x), name).toBeLessThan(boardHalfWidth(0.5 + joint.z / BOARD.length));
+        }
+      }
     }
+    ch.dispose();
   });
 });
 

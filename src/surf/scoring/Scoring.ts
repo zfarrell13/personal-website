@@ -181,8 +181,7 @@ export class Scoring {
     return () => this.unsubscribe.splice(0).forEach((u) => u());
   }
 
-  /** An exit, or crossing the Pier Run finish while still inside a barrel. */
-  finishBarrel(duration: number, time: number): void {
+  private finishBarrel(duration: number, time: number): void {
     this.longestTube = Math.max(this.longestTube, duration);
     this.award('Barrel', Math.round(TRICK_BASE.barrelPerSec * duration), time);
   }

@@ -12,7 +12,7 @@
 }
 .titleScreen .menuBack { position: fixed; top: 14px; left: 16px; padding: 8px 16px; min-height: 42px; }
 .titleScreen .startGrid { margin: auto 0; width: min(548px, 100%); }
-.location, .personal, .legendPlate, .brief, .tips, .hint {
+.location, .legendPlate, .brief, .tips, .hint {
   font-family: var(--font-mono), monospace;
 }
 .location {
@@ -35,53 +35,28 @@
   background: linear-gradient(140deg, rgb(19 42 105 / 96%), rgb(6 14 54 / 94%));
   border-radius: 6px; box-shadow: 0 0 0 2px #0a143d, 0 7px 0 #091445a8, inset 0 0 20px #2450a066;
 }
-.console button, .drop, .practice, .link, .lesson button {
+.console button, .drop, .link, .lesson button {
   cursor: pointer; color: white; background-color: transparent; border: none; padding: 0;
   touch-action: manipulation;
 }
-.modes { display: grid; grid-template-columns: 2fr 3fr; gap: 3px; margin: 0 -22px; }
-.modes button {
-  font-style: italic; font-size: 1.06rem; line-height: 1; letter-spacing: 0.06em; height: 54px;
-  background: linear-gradient(#3856b6, #243789); text-shadow: 1px 2px #0c1951;
-  border-bottom: 2px solid #709ae3;
-}
-.modes button:first-child { border-radius: 4px 0 0; }
-.modes button:last-child { border-radius: 0 4px 0 0; }
-.modes button[aria-pressed='true'] {
-  background: linear-gradient(#437dfc, #1942b9); border-color: #ffe16b; color: #fff;
-  box-shadow: inset 0 -3px #ffe16b;
-}
-.modes button[aria-pressed='true']::before { content: '▶'; font-style: normal; color: #ffe16b; margin-right: 9px; font-size: 0.8em; }
 .brief { padding: 14px 0 16px; font-size: 1.32rem; line-height: 1.1; color: #eef7ff; }
 .briefLine { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
 .briefLine strong { font-weight: 400; color: #80fff7; letter-spacing: 0.09em; }
 .brief p { margin: 5px 0 0; }
 .link { font-family: var(--font-mono), monospace; color: #ffe16b; text-decoration: underline; text-underline-offset: 3px; }
 .console .link { color: #ffe16b; font-size: 1.1rem; min-height: 40px; margin: -6px 0; }
-.medals { display: flex; gap: 10px; justify-content: space-between; margin-top: 5px; }
-.root [data-medal] { display: inline-flex; align-items: center; gap: 0.38em; white-space: nowrap; }
-.root [data-medal]::before {
-  content: ''; width: 0.69em; height: 0.69em; display: block;
-  background: linear-gradient(140deg, #fff -10%, var(--metal) 40%, #101031 160%);
-  border: 1px solid var(--metal); border-radius: 50%; box-shadow: 0 1px 1px #000, inset 0 -2px 0 #0004;
-}
-.root [data-medal='bronze'] { --metal: #ffa569; }
-.root [data-medal='silver'] { --metal: #d2e0fc; }
-.root [data-medal='gold'] { --metal: #ffda41; }
 .settings {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
   padding: 14px 0; border-block: 1px solid #88bfff55;
 }
 .settings > div { display: flex; align-items: center; gap: 4px; }
 .settings span { font: 1.2rem var(--font-mono), monospace; letter-spacing: 0.06em; color: #bccef5; margin-right: 6px; }
-.settings button, .practice {
+.settings button {
   font-style: italic; background: #081543; color: #bacbf2; padding: 0 15px;
   font-size: 0.91rem; letter-spacing: 0.055em; height: 42px; border: 1px solid #668dc7; border-radius: 4px;
 }
 .settings button[aria-pressed='true'] { background: #2e4faa; border-color: #acd8ff; color: white; box-shadow: inset 0 -3px #6af3f5; }
 .startActions { display: flex; align-items: center; gap: 14px; padding-top: 18px; }
-.startActions > :last-child { flex: 0 0 36%; }
-.personal { font-size: 1.1rem; text-align: center; color: #9bfbf5; }
 .drop, .console .drop {
   flex: 2; display: flex; align-items: center; justify-content: center; gap: 16px;
   height: 52px; font-size: 1.3rem; letter-spacing: 0.13em; font-style: italic;
@@ -89,11 +64,10 @@
   border-radius: 4px; box-shadow: 0 3px #b47114;
 }
 .drop span { font: bold 1.3em/1 system-ui, sans-serif; }
-.startActions .practice { height: 52px; color: #e5f6ff; background: linear-gradient(#2947a6,#142465); border: 1px solid #9ec7ff; }
 @media (hover: hover) {
-  .console button:hover, .link:hover, .drop:hover, .practice:hover, .lesson button:hover { filter: brightness(1.23); text-shadow: 0 0 12px #74ebff; }
+  .console button:hover, .link:hover, .drop:hover:hover, .lesson button:hover { filter: brightness(1.23); text-shadow: 0 0 12px #74ebff; }
 }
-.root .console button:focus-visible, .link:focus-visible, .drop:focus-visible, .practice:focus-visible, .lesson button:focus-visible {
+.root .console button:focus-visible, .link:focus-visible, .drop:focus-visible:focus-visible, .lesson button:focus-visible {
   outline: 2px solid white; outline-offset: 3px;
 }
 .legendPlate {
@@ -119,15 +93,13 @@
   .title { font-size: min(4.9vw, 2.45rem); text-shadow: 2px 3px #0a1a5c; margin: 0; }
   .titleScreen .menuBack { top: 9px; left: 12px; font-size: 0.84rem; padding: 6px 12px; }
   .console { padding: 0 16px 12px; }
-  .modes { margin: 0 -16px; }
-  .modes button { font-size: 0.94rem; height: 44px; }
   .brief { padding: 8px 0; font-size: 1.16rem; }
   .briefLine { min-height: 24px; }
-  .brief p, .medals { margin-top: 2px; }
+  .brief p { margin-top: 2px; }
   .settings { padding: 7px 0; }
   .settings button { height: 44px; }
   .startActions { padding-top: 10px; }
-  .console .drop, .startActions .practice { height: 44px; }
+  .console .drop { height: 44px; }
   .legendPlate { margin-top: 11px; font-size: 1rem; padding: 5px; }
 }
 @media (orientation: landscape) and (max-height: 345px) {
@@ -137,24 +109,22 @@
 @media (max-width: 550px) {
   .settings button { padding-inline: 10px; }
   .settings span { font-size: 1rem; margin-right: 2px; }
-  .modes button { font-size: 0.83rem; }
-  .medals { gap: 6px; font-size: 1.04rem; }
 }
 .table { width: 100%; border-collapse: collapse; font-family: var(--font-mono), monospace; font-size: 1.3rem; }
 .table td { padding: 2px 10px; }
 .table tr[data-me='true'] { color: #ffe16b; }
 
 /* Gameplay instruments always stay in the margins of the camera. */
-.hudTop, .clock, .notices, .speed {
+.hudTop, .notices, .speed {
   position: fixed; font-family: var(--font-mono), monospace; color: white;
   text-shadow: 2px 2px 0 #081644; font-variant-numeric: tabular-nums;
 }
 .hudTop { left: max(env(safe-area-inset-left), 18px); top: 16px; display: grid; gap: 6px; justify-items: start; }
-.scoreLine, .combo, .clock, .lesson, .flags > div, .coach, .speed {
+.scoreLine, .combo, .lesson, .flags > div, .coach, .speed {
   background: linear-gradient(110deg, #091a50e8, #0a184bc9);
   border-left: 4px solid #6df6f8; border-radius: 2px; box-shadow: 0 2px 0 #0b1a484d;
 }
-.scoreLine, .clock { min-width: 124px; padding: 4px 14px 5px; }
+.scoreLine { min-width: 124px; padding: 4px 14px 5px; }
 .score { font: 2.6rem/1.05 var(--font-mono), monospace; color: #fff; text-shadow: 2px 2px 0 #0a1a5c; }
 .scoreLine .score::before { content: 'SCORE'; color: #9eedff; font-size: 1.03rem; letter-spacing: 0.14em; display: block; }
 .speed {
@@ -173,13 +143,6 @@
 .trick[data-bank='true'] { color: #8efff2; }
 .trick[data-neg='true'] { color: #ff9681; }
 @keyframes pop { 0% { transform: translateX(-20px); opacity: 0; } 10% { transform: none; opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; } }
-.clock { top: 16px; right: max(env(safe-area-inset-right), 18px); border-color: #ffdb39; }
-.clock > div { display: flex; align-items: baseline; gap: 12px; }
-.clock strong { font-size: 2.1rem; font-weight: normal; color: #ffe16b; }
-.clock[data-urgent='true'] strong { color: #ff977b; }
-.clock span { font-size: 1.4rem; }
-.clock .target { font-size: 1.1rem; color: #a4ecff; gap: 0; }
-.clock .target span { white-space: pre; font-size: inherit; }
 .notices { top: 16px; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 6px; }
 .flags { display: flex; align-items: center; justify-content: center; gap: 4px; }
 .flags:empty { display: none; }
@@ -218,12 +181,7 @@
   .comboTime { height: 3px; margin-top: 2px; }
   .trick { font-size: 1.12rem; padding: 1px 9px; }
   .trick:nth-child(n+3) { display: none; }
-  .clock { left: 50%; transform: translateX(-50%); top: 9px; right: auto; padding: 3px 10px; }
-  .clock strong { font-size: 1.6rem; line-height: 1; }
-  .clock span { font-size: 1.2rem; }
-  .clock .target { font-size: 1rem; }
   .notices { top: 9px; gap: 4px; }
-  .layer[data-course='pier'] .notices { top: 61px; }
   .flags > div, .coach { padding: 2px 8px; font-size: 1.22rem; }
   .lesson { padding: 7px 8px 7px 12px; gap: 12px; }
   .lesson > div { gap: 9px; }
@@ -236,7 +194,7 @@
   .coachTouch { display: inline; }
 }
 @media (max-width: 720px) {
-  .notices, .clock { left: 46%; }
+  .notices { left: 46%; }
   .lesson > div { display: flex; flex-direction: column; align-items: start; gap: 3px; min-width: 120px; }
   .lesson .aim { width: 100%; margin-top: 4px; height: 5px; }
   .lesson .aim i { height: 12px; top: -3px; }
@@ -271,7 +229,7 @@
 .keysOnly { display: block; }
 @media (pointer: coarse) { .keysOnly { display: none; } }
 
-/* End of ride, pause and instant replay */
+/* End of ride and pause */
 .resultsScreen, .center:has(.pausePanel) { background: rgb(3 10 39 / 36%); padding: 74px 20px; }
 .resultInfo { max-width: min(620px, 90vw); }
 .resultInfo .score { margin: 6px 0; font-size: 3.25rem; }
@@ -279,23 +237,10 @@
 .hint { color: #9efbfb; margin: 8px 0 0; font-size: 1.3rem; }
 .saveActions { display: flex; gap: 22px; }
 .saveActions .link { font-size: 1.25rem; }
-.podium { display: flex; gap: 14px; align-items: center; }
-.podium strong { text-shadow: 2px 2px 0 #050919; letter-spacing: 0.1em; font-style: italic; }
-.podium span { font: 1.12rem var(--font-mono), monospace; color: #80fff7; }
 .resultButtons button { min-height: 44px; }
 .pausePanel { max-width: 620px; }
 .tips { font-size: 1.3rem; display: grid; gap: 6px; margin-bottom: 20px; }
 .tips b { font-weight: normal; color: #ffe16b; }
-.replay {
-  position: fixed; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between;
-  border-block: min(4vh, 32px) solid #04081e; padding: 12px 22px;
-}
-.film { display: flex; align-items: center; align-self: start; gap: 14px; background: #0b1642e0; padding: 8px 12px; }
-.film strong { font-size: 1rem; letter-spacing: 0.13em; font-style: italic; color: #fff; }
-.film strong::before { content: '●'; color: #ff7862; margin-right: 9px; }
-.film span { font: 1.36rem var(--font-mono), monospace; }
-.replay .row { align-self: flex-start; pointer-events: auto; }
-.replay button { height: 44px; min-width: 120px; font-size: 0.95rem; }
 @media (orientation: landscape) and (max-height: 610px) {
   .resultsScreen, .center:has(.pausePanel) { padding: 65px 16px 14px; }
   .resultsScreen .menu { gap: 12px; }

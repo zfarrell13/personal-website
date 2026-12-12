@@ -4,7 +4,7 @@ A personal resume site styled as a PS2 game menu. A live breaking wave, which is
 
 | Menu item | Route | What it is |
 |---|---|---|
-| FREE SURF (pre-selected) | `/surf` | Choose Free Surf or Crystal Pier Run, select a break, then DROP IN |
+| FREE SURF (pre-selected) | `/surf` | Select a break, set the GUIDE, then DROP IN |
 | RIDER PROFILE | `/profile` | Player card: photo, name, title, bio, what I'm looking for, skill bars |
 | CAREER MODE | `/career` | The resume: seasons newest first, each expandable; DOWNLOAD RESUME (PDF) |
 | TROPHY ROOM | `/trophies` | Portfolio: project cards, each opening a detail card with PLAY/VIEW and CODE links |
@@ -75,17 +75,7 @@ The soundtrack is the tracks in `content/tracks/tracks.json` that have `"surf": 
 
 ## Surf game (`/surf`)
 
-**Free Surf** gives you a new wave schedule each time. With Guide on, your first ride slows down the opening turn. Hold the arrow toward the lip (→ on a right, ← on a left), release when the marker hits green, then tap ↑ once a second. Press K or tap SKIP to go straight to normal speed. Choose FIRST RIDE on the title menu to repeat the lesson.
-
-**Crystal Pier Run** gives you 40 seconds to ride through the pier. Every retry uses the same wave. Aim through the open lane on the face, well clear of the wooden pilings.
-
-| Medal | Goal |
-|---|---|
-| Bronze | Clear both rows of pilings |
-| Silver | Land an air and clear the pier |
-| Gold | Ride through the centre of the pier inside the barrel and make it out the far side |
-
-After a successful pass, watch your finish in slow motion or skip straight to the results. The best ride on this device becomes a ghost you can race on either break. The highest medal wins, then the fastest time, then the highest score. GHOST on the course menu toggles the ghost. The game stores the winning controls locally in `zf-crystal-pier-v1`. Increment the version in `src/surf/game/PierRun.ts` when changing the course or physics.
+**Free Surf** gives you a new wave schedule each time. With Guide on, your first ride slows down the opening turn. Hold the arrow toward the lip (→ on a right, ← on a left), release when the marker hits green, then tap ↑ once a second. Press K or tap SKIP to go straight to normal speed. The wave runs past Crystal Pier. Steer through both rows of pilings to score and carry on surfing.
 
 | Input | On the face | In the air |
 |---|---|---|

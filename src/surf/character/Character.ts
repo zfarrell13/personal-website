@@ -45,6 +45,7 @@ function disposeObject(root: Object3D): void {
 }
 
 const UP = new Vector3(0, 1, 0);
+const ACROSS = new Vector3(1, 0, 0);
 
 /** How far up the face the rider is: 0 at the trough (y = 0) … 1 at the crest of the current column. */
 export function faceHeight(surfer: Surfer): number {
@@ -60,7 +61,9 @@ export function faceHeight(surfer: Surfer): number {
 export const MAX_BOARD_TURN_RATE = 720;
 /** Ankle-bone height above the sole (m). */
 const FOOT_SOLE = 0.06;
-const DECK_Y = BOARD.thickness + boardRocker(0.5);
+// The toes reach forward from the ankles. Centre the soles across the stringer,
+// just aft of the midpoint, leaving the hips free to shift over either rail.
+const ANKLE_MID = new Vector3(-0.07, BOARD.thickness + boardRocker(0.5) + FOOT_SOLE, -0.045);
 
 /** The lean eases toward its target at this rate (1/s): a face end can tip the normal in one tick. */
 const LEAN_RATE = 14;
@@ -94,7 +97,9 @@ export class Character {
   private readonly cross = new Vector3();
   private readonly qTilt = new Quaternion();
   private readonly tiltInv = new Matrix4();
-  private readonly leanInv = new Matrix4();
+  private readonly stanceInv = new Matrix4();
+  private readonly rearSole = new Quaternion();
+  private readonly frontSole = new Quaternion();
   private readonly mA = new Matrix4();
   private readonly mB = new Matrix4();
   private readonly footL0 = new Matrix4();
@@ -136,6 +141,9 @@ export class Character {
     this.tilt.add(this.board, this.lean);
     this.root.add(this.tilt);
     this.pose = new PoseLayer(rig);
+    // In model space the right foot is forward. It opens towards the nose.
+    this.rearSole.setFromAxisAngle(UP, -3 * DEG).multiply(rig.restChar.LeftFoot);
+    this.frontSole.setFromAxisAngle(UP, -33 * DEG).multiply(rig.restChar.RightFoot);
     this.pose.snap({ stance: 1 });
     this.plantFeet();
   }
@@ -327,21 +335,31 @@ export class Character {
     h.applyAxisAngle(this.axis.normalize(), max).normalize();
   }
 
-  /**
-   * Move the rider so the lower foot's sole sits on the deck (knee bend lowers the body). Measured in
-   * the lean's frame — the unleaned body's, in the board's (tilt's) axes — and then the lip lean pivots
-   * the body about its feet, so they stay there.
-   */
+  /** Level the line between the ankles before the lip lean pivots around it. */
   plantFeet(): void {
-    const model = this.rig.model;
-    // The board's chain above, then the body's subtree (not the board mesh).
+    const { model, bones } = this.rig;
+    model.position.set(0, 0, 0);
+    model.quaternion.identity();
     this.tilt.updateWorldMatrix(true, false);
     this.lean.updateMatrixWorld(true);
-    this.rig.bones.LeftFoot.getWorldPosition(this.footL);
-    this.rig.bones.RightFoot.getWorldPosition(this.footR);
-    this.lean.worldToLocal(this.footL);
-    this.lean.worldToLocal(this.footR);
-    model.position.y += DECK_Y + FOOT_SOLE - Math.min(this.footL.y, this.footR.y);
+    // Measure in the rider's frame so a mirrored break uses the same stance.
+    this.stanceInv.copy(this.stanceMirror.matrixWorld).invert();
+    this.footL.setFromMatrixPosition(this.mA.multiplyMatrices(this.stanceInv, bones.LeftFoot.matrixWorld));
+    this.footR.setFromMatrixPosition(this.mA.multiplyMatrices(this.stanceInv, bones.RightFoot.matrixWorld));
+    // A stall compresses the rear knee. Rotate the body back over the tail
+    // to take up that difference in leg length without stretching either leg.
+    const span = this.cross.subVectors(this.footR, this.footL);
+    model.quaternion.setFromAxisAngle(ACROSS, Math.atan2(span.y, span.z));
+    this.pivot.addVectors(this.footL, this.footR).multiplyScalar(0.5).applyQuaternion(model.quaternion);
+    model.position.subVectors(ANKLE_MID, this.pivot);
+    this.flatSole(bones.LeftFoot, this.rearSole);
+    this.flatSole(bones.RightFoot, this.frontSole);
+  }
+
+  /** Counter the shin's rotation so bent knees can't push the toes through the board. */
+  private flatSole(foot: Object3D, target: Quaternion): void {
+    this.mA.multiplyMatrices(this.stanceInv, foot.parent!.matrixWorld).decompose(this.dPos, this.leanQ, this.dScale);
+    foot.quaternion.copy(this.leanQ).premultiply(this.rig.model.quaternion).invert().multiply(target);
   }
 
   dispose(): void {

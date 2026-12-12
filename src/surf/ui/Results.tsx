@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Panel } from '@/retro/ui/Panel';
 import { RetroButton } from '@/retro/ui/RetroButton';
 import { browserStorage } from '@/shared/storage';
-import { bestLabel } from '../game/PierRun';
 import type { WipeoutReason } from '../physics/events';
 import { insertHighScore, loadHighScores, qualifies, sanitizeInitials, saveHighScores, type HighScore } from '../scoring/highScores';
 import type { RunSummary } from '../state/store';
@@ -28,9 +27,9 @@ const HINT: Record<WipeoutReason, string> = {
   pierd: 'Stay high on the face and run parallel to the wave.',
 };
 
-export function Results({ run, onAgain, onTitle, onReplay }: { run: RunSummary; onAgain: () => void; onTitle: () => void; onReplay?: () => void }) {
-  const [scores, setScores] = useState<HighScore[]>(() => run.pier ? [] : loadHighScores(browserStorage()));
-  const [entering, setEntering] = useState(() => !run.pier && qualifies(scores, run.score));
+export function Results({ run, onAgain, onTitle }: { run: RunSummary; onAgain: () => void; onTitle: () => void }) {
+  const [scores, setScores] = useState<HighScore[]>(() => loadHighScores(browserStorage()));
+  const [entering, setEntering] = useState(() => qualifies(scores, run.score));
   const [letters, setLetters] = useState([0, 0, 0]);
   const [cursor, setCursor] = useState(0);
   const [rank, setRank] = useState(-1);
@@ -92,14 +91,8 @@ export function Results({ run, onAgain, onTitle, onReplay }: { run: RunSummary; 
     (entering ? root : root.querySelector<HTMLElement>('[data-primary="true"]') ?? root).focus();
   }, [entering]);
 
-  const headline = run.end === 'cleared' ? 'SHOT THE PIER' : run.end === 'timeout' ? 'TIME UP' :
-    run.end === 'kickedOut' ? 'KICKED OUT' : `WIPEOUT — ${run.wipeoutReason ? REASONS[run.wipeoutReason] : ''}`;
-  const medal = run.pier?.medal;
+  const headline = run.end === 'kickedOut' ? 'KICKED OUT' : `WIPEOUT — ${run.wipeoutReason ? REASONS[run.wipeoutReason] : ''}`;
   const tip = run.wipeoutReason ? HINT[run.wipeoutReason] :
-    medal === 'bronze' ? 'For silver, land an air before you clear the pier.' :
-    medal === 'silver' ? 'For gold, stall into the barrel before the pier.' :
-    medal === 'gold' ? 'You rode through the pier inside the barrel.' :
-    run.end === 'timeout' ? 'Pump down the line and clear the pier in 40 seconds.' :
     'Turn back down the face before you leave the shoulder.';
 
   return (
@@ -107,22 +100,15 @@ export function Results({ run, onAgain, onTitle, onReplay }: { run: RunSummary; 
       <div className={`${styles.menu} ${entering || scores.length > 0 ? styles.results : ''}`}>
         <div className={styles.resultSide}>
           <Panel title={headline} className={`${styles.compact} ${styles.resultInfo}`}>
-            {run.pier ? (
-              <div className={styles.podium}>
-                <strong data-medal={medal ?? undefined}>{medal?.toUpperCase() ?? 'PIER RUN'} · {run.durationSec.toFixed(2)}s</strong>
-                {run.pier.newBest ? <span>PERSONAL BEST!</span> : run.pier.best ? <span>PB · {bestLabel(run.pier.best)}</span> : null}
-              </div>
-            ) : null}
             <p className={styles.score} data-testid="final-score">{run.score.toLocaleString('en-US')}</p>
             <p className={styles.legend}>
-              BEST COMBO {run.bestCombo.toLocaleString('en-US')} · LONGEST TUBE {run.longestTube.toFixed(1)}s · TRICKS {run.tricks}{!run.pier ? ' · RIDE ' + run.durationSec.toFixed(0) + 's' : ''}
+              BEST COMBO {run.bestCombo.toLocaleString('en-US')} · LONGEST TUBE {run.longestTube.toFixed(1)}s · TRICKS {run.tricks} · RIDE {run.durationSec.toFixed(0)}s
             </p>
             <p className={styles.hint}>{tip}</p>
           </Panel>
           {entering ? null : (
             <div className={`${styles.row} ${styles.resultButtons}`}>
               <RetroButton data-primary="true" onClick={onAgain}>GO AGAIN (ENTER)</RetroButton>
-              {medal && onReplay ? <RetroButton onClick={onReplay}>REPLAY</RetroButton> : null}
               <RetroButton onClick={onTitle}>TITLE (ESC)</RetroButton>
             </div>
           )}

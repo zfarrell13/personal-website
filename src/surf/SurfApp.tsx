@@ -6,12 +6,11 @@ import { browserStorage } from '@/shared/storage';
 import type { Side } from './config';
 import { SurfGame } from './game/SurfGame';
 import { takeFirstRide } from './game/FirstRide';
-import type { Course } from './game/PierRun';
 import { loadGuide, saveGuide } from './state/guidePref';
 import { createSurfStore } from './state/store';
 import { DebugPanel } from './ui/DebugPanel';
 import { Hud } from './ui/Hud';
-import { PauseMenu, Replay, Underwater } from './ui/Overlays';
+import { PauseMenu, Underwater } from './ui/Overlays';
 import { Results } from './ui/Results';
 import { TitleMenu } from './ui/TitleMenu';
 import { TouchControls } from './ui/TouchControls';
@@ -38,9 +37,6 @@ export default function SurfApp({ mode = 'play', reducedMotion = false, attractF
   const side = useStore(store, (s) => s.side);
   const run = useStore(store, (s) => s.run);
   const guide = useStore(store, (s) => s.guide);
-  const course = useStore(store, (s) => s.course);
-  const best = useStore(store, (s) => s.bestPier);
-  const ghost = useStore(store, (s) => s.ghost);
   const airborne = useStore(store, (s) => s.airborne);
   const taught = useRef(false);
 
@@ -76,18 +72,13 @@ export default function SurfApp({ mode = 'play', reducedMotion = false, attractF
     if (attractFps !== undefined) game?.setAttractFps(attractFps);
   }, [game, attractFps]);
 
-  const start = useCallback((s: Side, chosen: Course = 'free', teach = false) => {
-    const auto = chosen === 'free' && guide && !debug && !taught.current && takeFirstRide(browserStorage());
-    if (auto || teach) taught.current = true;
-    game?.start(s, chosen, teach || auto);
+  const start = useCallback((s: Side) => {
+    const teach = guide && !debug && !taught.current && takeFirstRide(browserStorage());
+    if (teach) taught.current = true;
+    game?.start(s, teach);
   }, [game, debug, guide]);
-  const again = useCallback(() => {
-    const state = store.getState();
-    game?.start(state.side, state.course);
-  }, [game, store]);
+  const again = useCallback(() => game?.start(store.getState().side), [game, store]);
   const skip = useCallback(() => game?.skipLesson(), [game]);
-  const skipReplay = useCallback(() => game?.skipReplay(), [game]);
-  const replay = useCallback(() => game?.playReplay(), [game]);
   const toTitle = useCallback(() => game?.quitToTitle(), [game]);
   const resume = useCallback(() => game?.resume(), [game]);
   const pause = useCallback(() => game?.pause(), [game]);
@@ -106,13 +97,11 @@ export default function SurfApp({ mode = 'play', reducedMotion = false, attractF
       <canvas ref={canvasRef} className="retro-canvas" data-testid="surf-canvas" aria-hidden={attract || undefined} />
       {ui && phase === 'loading' ? <LoadingScreen label="Paddling out" /> : null}
       {ui && game && phase === 'title' ? (
-        <TitleMenu initialSide={side} initialCourse={course} best={best} ghost={ghost}
-          onGhost={(on) => store.setState({ ghost: on })} onStart={start} guide={guide} onGuide={setGuide} onMenu={onMenu} />
+        <TitleMenu initialSide={side} onStart={start} guide={guide} onGuide={setGuide} onMenu={onMenu} />
       ) : null}
       {ui && phase === 'playing' ? <Hud store={store} onSkip={skip} /> : null}
       {ui && game && phase === 'paused' ? <PauseMenu onResume={resume} onAgain={again} onQuit={toTitle} /> : null}
-      {ui && game && phase === 'replay' && run ? <Replay run={run} onSkip={skipReplay} onAgain={again} /> : null}
-      {ui && game && phase === 'results' && run ? <Results run={run} onAgain={again} onReplay={replay} onTitle={toTitle} /> : null}
+      {ui && game && phase === 'results' && run ? <Results run={run} onAgain={again} onTitle={toTitle} /> : null}
       {ui ? <Underwater store={store} /> : null}
       {ui && game && phase === 'playing' ? <TouchControls actions={game.actions} airborne={airborne} onPause={pause} onCancel={(a) => a === 'ollie' && game.cancelOllie()} /> : null}
       {ui && game && debug ? <DebugPanel game={game} /> : null}

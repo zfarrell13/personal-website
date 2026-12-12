@@ -104,7 +104,8 @@ export const POSES: Record<PoseName, Pose> = {
   topTurnToe: pose({ ...TOP_LEGS, Hips: [10, -5, 0], Spine: [12, 0, -16], Spine1: [0, 0, -4], Spine2: [0, 10, 0], Neck: [0, -10, 0], Head: [5, -20, 0], LeftArm: [-15, 25, -5], RightArm: [30, -10, 0] }),
   // Heel-rail top turn / cutback: legs straight, the whole body leaning back over the tail and the
   // heel rail (the lean the chase camera sees), chest opening toward the nose, arms up and out.
-  topTurnHeel: pose({ ...TOP_LEGS, LeftUpLeg: [6, 0, 22], RightUpLeg: [6, 0, -22], LeftLeg: [4, 0, 0], RightLeg: [4, 0, 0], Hips: [-18, -25, 0], Spine: [-22, 0, -8], Spine1: [-5, 0, 0], Spine2: [0, -35, 0], Neck: [0, -20, 0], Head: [10, -40, 0], LeftArm: [10, 30, -5], RightArm: [-25, -30, 0] }),
+  // Drive the rotation with the shoulders so the ankles stay inside the rails.
+  topTurnHeel: pose({ ...TOP_LEGS, LeftUpLeg: [6, 0, 22], RightUpLeg: [6, 0, -22], LeftLeg: [4, 0, 0], RightLeg: [4, 0, 0], Hips: [-18, -12, 0], Spine: [-22, 0, -8], Spine1: [-5, 0, 0], Spine2: [0, -48, 0], Neck: [0, -20, 0], Head: [10, -40, 0], LeftArm: [10, 30, -5], RightArm: [-25, -30, 0] }),
   crouch: pose({ Hips: [30, -15, 0], Spine: [30, 0, 0], Spine1: [10, 0, 0], Head: [-35, -25, 0], LeftUpLeg: [-55, 0, 20], LeftLeg: [95, 0, 0], LeftFoot: [-40, 0, -10], RightUpLeg: [-55, 0, -20], RightLeg: [95, 0, 0], RightFoot: [-40, 0, 10], LeftArm: [0, -40, -30], RightArm: [20, -30, 60] }),
   // Loading the ollie (key held): sat down low over the board, chest over the knees, arms drawn back
   // ready to swing up — the spring before the pop.

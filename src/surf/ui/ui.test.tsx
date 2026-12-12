@@ -19,18 +19,6 @@ const run: RunSummary = { score: 4200, side: 'right', end: 'wipeout', wipeoutRea
 const key = (k: string) => fireEvent.keyDown(window, { key: k });
 
 describe('TitleMenu', () => {
-  it('keeps a repeatable first ride and the timed course separate', () => {
-    const onStart = vi.fn();
-    render(<TitleMenu initialSide="left" onStart={onStart} />);
-    fireEvent.click(screen.getByRole('button', { name: 'FIRST RIDE' }));
-    expect(onStart).toHaveBeenLastCalledWith('left', 'free', true);
-    key('ArrowDown');
-    expect(screen.getByRole('button', { name: 'CRYSTAL PIER RUN' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText(/SHOOT THE PIER/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'DROP IN' }));
-    expect(onStart).toHaveBeenLastCalledWith('left', 'pier');
-  });
-
   it('selects a side with arrows and drops in with Enter', () => {
     const onStart = vi.fn();
     render(<TitleMenu initialSide="right" onStart={onStart} />);
@@ -108,7 +96,7 @@ describe('TitleMenu — GUIDE option', () => {
       .getAllByRole('button')
       .filter((b) => !(b as HTMLButtonElement).disabled && b.tabIndex >= 0)
       .map((b) => b.getAttribute('aria-label') ?? b.textContent);
-    expect(tabbable).toEqual(['FREE SURF', 'CRYSTAL PIER RUN', 'LEFT', 'RIGHT', 'GUIDE ON', 'GUIDE OFF', 'DROP IN', 'FIRST RIDE']);
+    expect(tabbable).toEqual(['LEFT', 'RIGHT', 'GUIDE ON', 'GUIDE OFF', 'DROP IN']);
   });
 
   it('Enter on a focused GUIDE button does not drop in', () => {
@@ -173,14 +161,11 @@ describe('Results', () => {
 });
 
 describe('Hud', () => {
-  it('displays the remaining combo window and the local ghost gap', () => {
+  it('displays the remaining combo window', () => {
     const store = createSurfStore();
-    store.setState({ course: 'pier', ghostGap: 3.25, distance: 114.7, elapsed: 21.5, pot: 550, comboRemaining: 0.48 });
+    store.setState({ pot: 550, comboRemaining: 0.48 });
     render(<Hud store={store} />);
     expect(screen.getByRole('meter', { name: /link/ }).getAttribute('aria-valuenow')).toBe('48');
-    expect(screen.getByTestId('pier-clock').textContent).toContain('18.5s');
-    expect(screen.getByTestId('pier-clock').textContent).toContain('115 M');
-    expect(screen.getByTestId('pier-clock').textContent).toContain('3.3 M BACK');
   });
 
   it('renders score, combo pot × multiplier, tube timer and ticker from the store', () => {

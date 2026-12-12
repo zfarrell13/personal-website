@@ -13,14 +13,11 @@ import {
 } from 'three';
 import { RetroRenderer } from '@/retro/RetroRenderer';
 import { ActionState } from '@/shared/input/ActionState';
-import { browserStorage } from '@/shared/storage';
 import { getMusicPlayer, type MusicPlayer } from '@/site/music/MusicPlayer';
 import { SurfAudio } from '../audio/SurfAudio';
 import { barrelDepth, tubeCutoffHz } from '../audio/synth';
 import { CAMERA_FAR, CameraRig } from '../camera/CameraRig';
 import { Character, loadSurferRig } from '../character/Character';
-import { GhostRider } from '../character/GhostRider';
-import { clamp, smoothstep } from '../math/scalar';
 import { configVersion, SURF_CONFIG, SURFER_LOOK, type Side, type SurferLook } from '../config';
 import { EventBus, type SurfEvent } from '../physics/events';
 import { NO_INPUT, readSurferInput, SURF_BINDINGS, type SurfAction, type SurferInput } from '../physics/input';
@@ -43,7 +40,6 @@ import type { SurfDebugCamera, SurfDebugHook } from './debugHook';
 import './debugHook';
 import { FixedStepper } from './FixedStepper';
 import { FirstRide } from './FirstRide';
-import { beatsBest, loadPierBest, PIER_SEED, PierPlayback, PierRun, savePierBest, type Course, type PierRecord } from './PierRun';
 
 export interface SurfGameOptions {
   debug?: boolean;
@@ -79,7 +75,6 @@ const END_DELAY = { wipeout: 1.6, kickedOut: 1.0 } as const;
 const MAX_FRAME = 0.25;
 /** Particles integrate at most this much time per frame (s). */
 const MAX_PARTICLE_DT = 0.1;
-const REPLAY_SECONDS = 2.9;
 /** Attract mode's default frame cap. */
 const ATTRACT_FPS = 30;
 /** Slack (ms) under the attract frame interval, so a display's frame that lands a little early still counts. */
@@ -100,13 +95,6 @@ export class SurfGame {
   /** In-game coach: the "▲ PUMP!" prompt when the rider is losing ground to the curl. */
   readonly coach = new Coach();
   readonly lesson = new FirstRide();
-  private challenge: PierRun | null = null;
-  private best = loadPierBest(browserStorage());
-  private finish: PierRecord | null = null;
-  private ghost: GhostRider | null = null;
-  private replay: PierPlayback | null = null;
-  private readonly replayClock = new FixedStepper(1 / SURF_CONFIG.physics.hz);
-  private readonly replayLook = new Vector3();
   private readonly portrait: MediaQueryList | undefined;
   readonly actions = new ActionState<SurfAction>(SURF_BINDINGS);
   private readonly retro: RetroRenderer;
@@ -130,7 +118,7 @@ export class SurfGame {
   private readonly renderP = new Vector3();
   private readonly debugLook = new Vector3();
   /** The one debug-hook object, mutated each frame (no per-frame allocation). */
-  private readonly hook: SurfDebugHook = { frames: 0, phase: 'loading', elapsed: 0, course: 'free', ghost: false, score: 0, mode: 'riding', x: 0, calls: 0, triangles: 0, fps: 60, peel: 0, fast: false, seed: 0, shot: 'chase', pose: 'stance', coach: this.coach.state, peak: { phase: 'none', x: 0, amp: 0, xPitch: 0, made: null }, steep: 0, heading: [1, 0, 0], pierX: Infinity };
+  private readonly hook: SurfDebugHook = { frames: 0, phase: 'loading', elapsed: 0, score: 0, mode: 'riding', x: 0, calls: 0, triangles: 0, fps: 60, peel: 0, fast: false, seed: 0, shot: 'chase', pose: 'stance', coach: this.coach.state, peak: { phase: 'none', x: 0, amp: 0, xPitch: 0, made: null }, steep: 0, heading: [1, 0, 0], pierX: Infinity };
   private readonly look: SurferLook;
   private character: Character | null = null;
   private audio: SurfAudio | null = null;
@@ -202,7 +190,6 @@ export class SurfGame {
     this.pierSoon = process.env.NODE_ENV !== 'production' && soon > 0 ? soon : null;
     if (opts.attractFps !== undefined) this.setAttractFps(opts.attractFps);
     this.writer = new ThrottledWriter(store, 15);
-    store.setState({ bestPier: this.best });
     // Same breakpoint as the site's rotate-device overlay.
     this.portrait = window.matchMedia?.('(orientation: portrait) and (max-width: 900px)');
     const onRotate = () => {
@@ -250,7 +237,6 @@ export class SurfGame {
         this.coach.onPump(e.time);
         this.lesson.pump(e.time);
       }),
-      this.bus.onAny((e) => this.challenge?.onEvent(e)),
       this.bus.on('sectionMade', (e) => this.coach.hush(e.time, COACH_CONFIG.madeGrace)),
       () => this.sections.dispose(),
       this.bus.onAny((e) => this.audio?.onEvent(e)),
@@ -308,19 +294,14 @@ export class SurfGame {
   }
 
   /** DROP IN (must be called from a user gesture: it starts the effects audio and the site music). */
-  start(side: Side, course: Course = 'free', lesson = false): void {
+  start(side: Side, lesson = false): void {
     if (this.disposed || this.attract || this.portrait?.matches || this.phase === 'loading' || this.phase === 'playing') return;
     this.side = side;
     this.frame.scale.x = sideSign(side);
     this.character?.setSide(side);
-    this.challenge = course === 'pier' ? new PierRun() : null;
-    this.lesson.reset(course === 'free' && lesson);
+    this.lesson.reset(lesson);
     this.rig.setTitle(false);
     this.resetView();
-    if (this.challenge && this.best && this.store.getState().ghost) {
-      this.ghost = new GhostRider(this.look, side, this.best);
-      this.frame.add(this.ghost.root);
-    }
     this.scoring.reset();
     this.ticker = [];
     this.coach.reset(this.store.getState().guide);
@@ -331,10 +312,9 @@ export class SurfGame {
     this.music.setDuck(1);
     this.writer.flush(performance.now());
     this.store.setState({
-      side, course, run: null, underwater: false, fastSection: false, pierAhead: false,
+      side, run: null, underwater: false, fastSection: false, pierAhead: false,
       score: 0, pot: 0, multiplier: 0, comboRemaining: 0, tubeTime: 0, speedKmh: 0, ticker: [],
       pumpPrompt: false, pumpCount: 0, airborne: false, lesson: this.lesson.stage, lessonLine: 0, lessonBeat: 0,
-      landedAir: false, ghostGap: null, distance: this.pier.ahead, elapsed: 0,
     });
     this.setPhase('playing');
   }
@@ -351,7 +331,6 @@ export class SurfGame {
    */
   cancelOllie(): void {
     this.surfer.cancelOllie();
-    this.challenge?.cancelOllie();
   }
 
   pause(): void {
@@ -377,7 +356,6 @@ export class SurfGame {
     this.audio?.pause();
     this.releaseMusic();
     // The title shows a fresh wave: no underwater camera or tumbling rider left from a wipeout.
-    this.challenge = null;
     this.lesson.reset(false);
     this.rig.setTitle(true);
     this.resetView();
@@ -465,10 +443,8 @@ export class SurfGame {
 
   /** Surfer back at the drop-in, camera snapped behind, above water, no end-of-run timer. */
   private resetView(): void {
-    this.clearPlayback();
-    this.finish = null;
-    // Same course on every Pier Run. Free Surf gets a fresh section schedule.
-    this.seed = this.challenge ? PIER_SEED : (Date.now() ^ Math.imul(++this.runs, 0x9e3779b9)) >>> 0;
+    // A fresh section schedule on every drop-in.
+    this.seed = (Date.now() ^ Math.imul(++this.runs, 0x9e3779b9)) >>> 0;
     this.peel.reset(this.seed);
     this.seaLife.reset(this.seed);
     this.sections.reset();
@@ -483,18 +459,11 @@ export class SurfGame {
     this.waveMesh.contact.reset();
     this.particles.setBubbles(false);
     // The scenery's travel at the drop-in: 0 (the pier 300 m down the line), or ?pierSoon's close pier.
-    this.travel = !this.challenge && this.pierSoon !== null ? PIER_TRACK.sets[0]! - (this.surfer.state.p.x + this.pierSoon) : 0;
+    this.travel = this.pierSoon !== null ? PIER_TRACK.sets[0]! - (this.surfer.state.p.x + this.pierSoon) : 0;
     this.prevTravel = this.travel;
     this.pier.reset(this.travel);
     this.keyFacing = 1;
     this.endAt = -1;
-  }
-
-  private clearPlayback(): void {
-    this.ghost?.dispose();
-    this.ghost = null;
-    this.replay?.dispose();
-    this.replay = null;
   }
 
   private setPhase(phase: Phase): void {
@@ -541,11 +510,6 @@ export class SurfGame {
     if (this.phase === 'playing') {
       // Input is ticked inside each physics step (edges are per tick).
       alpha = this.stepper.advance(dt * this.lesson.rate, this.step);
-    } else if (this.phase === 'replay' && this.replay) {
-      if (!this.portrait?.matches && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) {
-        if (this.replay.done) this.skipReplay();
-        else alpha = this.replayClock.advance(dt * 0.68, this.replayStep);
-      }
     } else if (this.attract) {
       this.frameSimDt = dt; // the title water keeps moving; keys belong to the page
     } else {
@@ -555,7 +519,7 @@ export class SurfGame {
       else if (this.phase !== 'paused') this.frameSimDt = dt;
     }
     this.waterTime += this.frameSimDt;
-    this.waterTravel += this.frameSimDt * (this.replay?.peel.speed ?? this.peel.speed);
+    this.waterTravel += this.frameSimDt * this.peel.speed;
     this.syncConfig();
     this.render(now, dt, alpha);
     this.publish(now);
@@ -574,10 +538,6 @@ export class SurfGame {
     if (!this.actions.isDown('carveLeft') && !this.actions.isDown('carveRight')) this.keyFacing = this.rig.keyFacing;
     readSurferInput(this.actions, this.side, this.input, this.keyFacing);
     if (this.gizmo) this.autopilot(dt);
-    if (this.endAt < 0) {
-      this.challenge?.record(this.input);
-      this.ghost?.playback.step();
-    }
     this.prevTravel = this.travel;
     const surge = this.sections.step(this.input, dt);
     this.lesson.update(this.surfer, this.input);
@@ -588,12 +548,6 @@ export class SurfGame {
     this.scoring.update(s.time, (s.mode === 'airborne' && s.launchKind !== null) || s.inTube || s.floating);
     this.travel += this.peel.speed * dt;
     this.pier.step(this.prevTravel, this.travel);
-    if (this.challenge && (this.challenge.medal || this.challenge.expired) && this.endAt < 0 &&
-      (s.mode === 'riding' || s.mode === 'airborne')) {
-      this.endAt = s.time;
-      this.endRun();
-      return;
-    }
     if ((s.mode === 'wipeout' || s.mode === 'kickedOut') && this.endAt < 0) {
       this.endAt = s.time;
       if (s.mode === 'wipeout') {
@@ -623,22 +577,12 @@ export class SurfGame {
 
   private endRun(): void {
     const s = this.surfer.state;
-    if (this.challenge?.medal && s.inTube && s.tubeTime > 0) this.scoring.finishBarrel(s.tubeTime, s.time);
     this.scoring.bank();
     this.audio?.finishRide();
     this.writer.flush(performance.now());
-    this.clearPlayback();
-    this.finish = this.challenge?.result(this.scoring.score) ?? null;
-    const newBest = this.finish !== null && beatsBest(this.finish, this.best);
-    if (newBest && this.finish) {
-      this.best = this.finish;
-      savePierBest(browserStorage(), this.finish);
-    }
     this.releaseMusic();
     this.lesson.reset(false);
     this.store.setState({
-      bestPier: this.best,
-      elapsed: this.endAt,
       lesson: null,
       airborne: false,
       comboRemaining: 0,
@@ -650,8 +594,7 @@ export class SurfGame {
       run: {
         score: this.scoring.score,
         side: this.side,
-        end: this.finish ? 'cleared' : s.mode === 'wipeout' ? 'wipeout' : s.mode === 'kickedOut' ? 'kickedOut' : 'timeout',
-        pier: this.challenge ? { medal: this.challenge.medal, landedAir: this.challenge.landedAir, best: this.best, newBest } : undefined,
+        end: s.mode === 'wipeout' ? 'wipeout' : 'kickedOut',
         wipeoutReason: s.wipeoutReason,
         bestCombo: this.scoring.bestCombo,
         longestTube: this.scoring.longestTube,
@@ -660,69 +603,16 @@ export class SurfGame {
       },
     });
     this.setPhase('results');
-    if (this.finish && !this.frozen) this.playReplay();
-  }
-
-  playReplay(): void {
-    if (!this.finish || this.phase !== 'results' || this.attract || this.disposed) return;
-    const replay = new PierPlayback(this.finish);
-    while (replay.remaining > REPLAY_SECONDS) replay.step();
-    this.replay = replay;
-    this.character?.reset();
-    this.character?.update(replay.surfer, 1, 0.25);
-    this.particles.clear();
-    this.waveMesh.contact.reset();
-    this.replayClock.reset();
-    this.frameSimDt = 0;
-    this.actions.reset();
-    this.setPhase('replay');
-  }
-
-  skipReplay(): void {
-    if (this.phase !== 'replay') return;
-    this.clearPlayback();
-    this.waveMesh.contact.reset();
-    this.character?.reset();
-    this.character?.update(this.surfer, 1, 0.25);
-    this.rig.snap(this.surfer.state, this.side);
-    this.setPhase('results');
-  }
-
-  private readonly replayStep = (dt: number): void => {
-    if (!this.replay || this.replay.done) return;
-    this.replay.step();
-    this.frameSimDt += dt;
-  };
-
-  /** From shore into the clear lane, looking back at the actual recorded finish. */
-  private replayCamera(replay: PierPlayback): void {
-    const p = this.renderP;
-    const side = sideSign(this.side);
-    const wide = smoothstep(1.55, REPLAY_SECONDS, replay.remaining);
-    const lane = p.z > 5.1 ? 6.2 : clamp(p.z + 1.3, 1.5, 3.65);
-    this.camera.position.set(
-      (p.x + 4.4 - wide * 2.2) * side,
-      clamp(p.y + 1.05 + wide * 1.5, 1.1, 5.4),
-      lane + wide * 5.3,
-    );
-    this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(this.replayLook.set(p.x * side, p.y + 0.68, p.z));
-    const fov = 49 + 5 * wide;
-    if (this.camera.fov !== fov) {
-      this.camera.fov = fov;
-      this.camera.updateProjectionMatrix();
-    }
   }
 
   private render(now: number, dt: number, alpha: number): void {
     // `dt` (real frame time) drives the camera springs; the sim clock drives everything that pauses.
-    const ride = this.replay ?? this;
-    const s = ride.surfer.state;
+    const s = this.surfer.state;
     const underwater = s.mode === 'wipeout' && this.endAt >= 0;
     // Frame coordinates: the rig mirrors once for the side.
-    this.renderP.lerpVectors(ride.surfer.prevP, s.p, alpha);
+    this.renderP.lerpVectors(this.surfer.prevP, s.p, alpha);
     // Sim dt: a pause freezes the rider's pose springs too.
-    this.character?.update(ride.surfer, alpha, this.frameSimDt);
+    this.character?.update(this.surfer, alpha, this.frameSimDt);
     // The pitch's surge moves the whole frame past the rider at up to ~40 m/s: the camera moves with
     // the frame (as the rider does), so its springs don't trail behind the shift.
     if (this.surgeShift !== 0) {
@@ -731,18 +621,14 @@ export class SurfGame {
     }
     // The scenery scrolls with `travel` blended between the last two steps, like the rider (the surge
     // moves it up to ~0.4 m a step); the camera keeps under the deck of the pier drawn there.
-    const from = this.replay?.prevTravel ?? this.prevTravel;
-    const to = this.replay?.travel ?? this.travel;
-    const travel = this.phase === 'playing' || this.replay ? from + (to - from) * alpha : to;
+    const travel = this.phase === 'playing' ? this.prevTravel + (this.travel - this.prevTravel) * alpha : this.travel;
     this.rig.pierX = nearestPier(travel, this.renderP.x).x;
-    if (this.phase === 'playing' || this.replay) this.waveMesh.contact.update(ride.wave, s, travel, this.renderP);
-    this.ghost?.render(this.renderP, travel, alpha, this.frameSimDt);
+    if (this.phase === 'playing') this.waveMesh.contact.update(this.wave, s, travel, this.renderP);
     // Paused, the camera holds still too (its tube-hold timer must not run out under the pause menu).
-    if (this.replay) this.replayCamera(this.replay);
-    else if (this.phase !== 'paused') this.rig.update(s, this.renderP, this.side, underwater, dt, this.waterTime);
+    if (this.phase !== 'paused') this.rig.update(s, this.renderP, this.side, underwater, dt, this.waterTime);
     // The rig cuts underwater a moment before the swallow when the closing barrel leaves it no tube
     // pose: the scene (fog, sky) goes under with it.
-    const viewUnderwater = underwater || (!this.replay && this.rig.shot === 'underwater');
+    const viewUnderwater = underwater || this.rig.shot === 'underwater';
     if (viewUnderwater !== this.viewUnderwater) {
       this.viewUnderwater = viewUnderwater;
       this.env.setUnderwater(viewUnderwater);
@@ -757,12 +643,12 @@ export class SurfGame {
     // Stepped per rendered frame (no gameplay effect): spawn times are seeded but land on frame
     // boundaries, so a run's sea life replays only at the same frame rate.
     this.seaLife.update(this.frameSimDt, travel);
-    this.particles.tubeView = !this.replay && this.rig.shot === 'tube';
-    this.particles.peakPitching = ride.peel.peak.phase === 'pitching';
-    this.particles.update(Math.min(MAX_PARTICLE_DT, this.frameSimDt), this.phase === 'playing', ride.peel.speed);
+    this.particles.tubeView = this.rig.shot === 'tube';
+    this.particles.peakPitching = this.peel.peak.phase === 'pitching';
+    this.particles.update(Math.min(MAX_PARTICLE_DT, this.frameSimDt), this.phase === 'playing', this.peel.speed);
     // The peak, interpolated like the rider (the surge moves it fast).
-    const pk = ride.wave.peak;
-    const prev = ride.sections.prevPeak;
+    const pk = this.wave.peak;
+    const prev = this.sections.prevPeak;
     this.waveMesh.update(this.waterTime, this.waterTravel, prev.x + (pk.x - prev.x) * alpha, prev.amp + (pk.amp - prev.amp) * alpha, pk.width);
     if (this.normalArrow) {
       this.normalArrow.position.copy(this.renderP);
@@ -783,13 +669,9 @@ export class SurfGame {
       this.writer.push({
         airborne: s.mode === 'airborne' && s.launchKind !== null,
         comboRemaining: this.scoring.remaining(s.time),
-        elapsed: s.time,
         lesson: this.lesson.stage,
         lessonLine: this.lesson.line,
         lessonBeat: this.lesson.beat,
-        distance: this.pier.ahead,
-        landedAir: this.challenge?.landedAir ?? false,
-        ghostGap: this.ghost && !this.ghost.playback.done ? this.ghost.gap : null,
         score: this.scoring.score,
         pot: this.scoring.pot,
         multiplier: this.scoring.multiplier,
@@ -809,9 +691,7 @@ export class SurfGame {
     const hook = this.hook;
     hook.frames = this.frames;
     hook.phase = this.phase;
-    hook.course = this.challenge ? 'pier' : 'free';
-    hook.elapsed = this.replay?.surfer.state.time ?? s.time;
-    hook.ghost = !!this.ghost;
+    hook.elapsed = s.time;
     hook.score = this.scoring.score;
     hook.mode = s.mode;
     hook.x = s.param.x;
@@ -821,7 +701,7 @@ export class SurfGame {
     hook.peel = this.peel.speed;
     hook.fast = this.peel.active && (s.mode === 'riding' || s.mode === 'airborne');
     hook.seed = this.seed;
-    hook.shot = this.replay ? 'replay' : this.rig.shot;
+    hook.shot = this.rig.shot;
     hook.pose = this.character?.dominantPose() ?? 'stance';
     const peak = this.peel.peak;
     hook.peak.phase = peak.phase;
@@ -885,7 +765,6 @@ export class SurfGame {
     this.bus.clear();
     this.audio?.dispose();
     this.releaseMusic();
-    this.clearPlayback();
     this.character?.dispose();
     this.particles.dispose();
     this.waveMesh.dispose();

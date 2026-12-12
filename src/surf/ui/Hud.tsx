@@ -2,7 +2,6 @@
 import { useEffect } from 'react';
 import { useStore } from 'zustand';
 import { Meter } from '@/retro/ui/Meter';
-import { PIER_LIMIT } from '../game/PierRun';
 import type { SurfHudState, SurfStore } from '../state/store';
 import styles from './surf.module.css';
 
@@ -41,27 +40,13 @@ function LessonCard({ state, onSkip }: { state: SurfHudState; onSkip?: () => voi
   );
 }
 
-function PierClock({ state }: { state: SurfHudState }) {
-  const { elapsed, ghostGap, distance, landedAir, tubeTime } = state;
-  const seconds = Math.max(0, PIER_LIMIT - elapsed);
-  return (
-    <div className={styles.clock} data-testid="pier-clock" data-urgent={seconds <= 8}>
-      <div><strong>{seconds.toFixed(1)}s</strong> <span>{distance > 0 ? Math.ceil(distance) + ' M' : 'HOLD LINE'}</span></div>
-      <div className={styles.target}>
-        {tubeTime > 0 ? 'IN BARREL' : landedAir ? 'AIR ✓' : 'PIER RUN'}
-        {ghostGap !== null ? <span> · {Math.abs(ghostGap) < 0.1 ? 'PB EVEN' : Math.abs(ghostGap).toFixed(1) + (ghostGap > 0 ? ' M BACK' : ' M AHEAD')}</span> : null}
-      </div>
-    </div>
-  );
-}
-
 export function Hud({ store, onSkip }: { store: SurfStore; onSkip?: () => void }) {
   const state = useStore(store);
   const { score, pot, multiplier, comboRemaining, tubeTime, speedKmh, ticker, fastSection,
-    pierAhead, pumpPrompt, pumpCount, pumpTube, phase, course, lesson } = state;
+    pierAhead, pumpPrompt, pumpCount, pumpTube, phase, lesson } = state;
   const paused = phase === 'paused';
   return (
-    <div className={styles.layer} aria-live="off" data-course={course}>
+    <div className={styles.layer} aria-live="off">
       <div className={styles.hudTop}>
         <div className={styles.scoreLine}>
           <div className={styles.score} data-testid="score">{score.toLocaleString('en-US')}</div>
@@ -86,7 +71,6 @@ export function Hud({ store, onSkip }: { store: SurfStore; onSkip?: () => void }
           ))}
         </div>
       </div>
-      {course === 'pier' ? <PierClock state={state} /> : null}
       <div className={styles.notices}>
         {lesson ? <LessonCard state={state} onSkip={onSkip} /> : null}
         <div className={styles.flags}>

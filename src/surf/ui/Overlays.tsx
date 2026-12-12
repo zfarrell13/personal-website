@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { useStore } from 'zustand';
 import { Panel } from '@/retro/ui/Panel';
 import { RetroButton } from '@/retro/ui/RetroButton';
-import type { RunSummary, SurfStore } from '../state/store';
+import type { SurfStore } from '../state/store';
 import styles from './surf.module.css';
 
 export function Underwater({ store }: { store: SurfStore }) {
@@ -29,33 +29,6 @@ export function PauseMenu({ onResume, onAgain, onQuit }: { onResume: () => void;
           <RetroButton onClick={onQuit}>QUIT TO TITLE</RetroButton>
         </div>
       </Panel>
-    </div>
-  );
-}
-
-export function Replay({ run, onSkip, onAgain }: { run: RunSummary; onSkip: () => void; onAgain: () => void }) {
-  const skip = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    skip.current?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => {
-      if (!e.repeat && e.key === 'Escape') {
-        e.preventDefault();
-        onSkip();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onSkip]);
-  return (
-    <div className={styles.replay} data-testid="pier-replay">
-      <div className={styles.film}>
-        <strong>REPLAY</strong>
-        <span data-medal={run.pier?.medal}>{run.pier?.medal?.toUpperCase()} · {run.durationSec.toFixed(2)}s</span>
-      </div>
-      <div className={styles.row}>
-        <button ref={skip} className={styles.practice} onClick={onSkip}>SKIP REPLAY</button>
-        <button className={styles.drop} onClick={onAgain}>RETRY</button>
-      </div>
     </div>
   );
 }

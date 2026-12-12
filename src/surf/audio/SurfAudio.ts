@@ -195,7 +195,7 @@ export class SurfAudio {
     void this.ctx.resume().catch(() => undefined);
   }
 
-  /** Keep the ocean and the finish sting, fade the rider's last inputs. */
+  /** Fade the last spray and rumble while the ocean keeps playing. */
   finishRide(): void {
     if (this.disposed) return;
     this.setTubeDepth(0);
